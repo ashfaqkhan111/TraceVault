@@ -1,116 +1,181 @@
 /* ============================================================
    TraceVault — API layer
-   All backend calls go through here. While the Spring Boot API
-   is not ready, MOCK_MODE returns realistic sample data so every
-   page works on its own. Set MOCK_MODE to false once the
-   endpoints in README "API Plan" are live.
+   All backend calls go through here. Talks to the Spring Boot
+   backend on port 8080 using a session cookie + CSRF token.
    ============================================================ */
 const TraceVaultAPI = (() => {
-  const BASE_URL = 'http://localhost:8080/api';
-  const MOCK_MODE = true;
-  const MOCK_DELAY = 900;
+  // Use the same host name as the page (localhost or 127.0.0.1), so the
+  // browser treats frontend and backend as the same site and keeps the login cookie.
+  const API_HOST = location.hostname === '127.0.0.1' ? '127.0.0.1' : 'localhost';
+  const BASE_URL = `http://${API_HOST}:8080/api`;
+  const MOCK_MODE = false;
+  const OFFLINE_MSG = 'Cannot reach the TraceVault server. Is the backend running?';
 
-  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
   const store = {
     get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } },
     remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } },
   };
 
-  async function request(method, path, body) {
-    const token = store.get('tv_token', null);
-    const headers = { 'Content-Type': 'application/json' };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(BASE_URL + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ message: res.statusText }));
-      throw new Error(err.message || `HTTP ${res.status}`);
-    }
-    return res.status === 204 ? null : res.json();
+  // Calls that are allowed while signed out (a 401 there is just a wrong password, etc.).
+  const PUBLIC_PATHS = ['/auth/csrf', '/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password'];
+  const AUTH_PAGES = /(login|signup|forget-password|reset-password)\.html$/;
+
+  async function csrfHeader() {
+    let res;
+    try { res = await fetch(BASE_URL + '/auth/csrf', { credentials: 'include' }); }
+    catch { throw new Error(OFFLINE_MSG); }
+    if (!res.ok) throw new Error(`Could not start a secure request (HTTP ${res.status}).`);
+    const data = await res.json();
+    return { [data.headerName]: data.token };
   }
 
-  const DEFAULT_USER = { name: 'Ashfaq Khan', email: 'ashfaq.khan@email.com', id: 'TV-2026-0142', photo: null };
+  async function request(method, path, { json, form } = {}) {
+    const headers = method === 'GET' ? {} : await csrfHeader();
+    let body;
+    if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
+    if (form) body = form; // the browser sets the multipart Content-Type itself
 
-  function randomHex(n) { return Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join(''); }
+    let res;
+    try { res = await fetch(BASE_URL + path, { method, headers, body, credentials: 'include' }); }
+    catch { throw new Error(OFFLINE_MSG); }
+
+    if (res.status === 401 && !PUBLIC_PATHS.includes(path)) {
+      // Session expired or never signed in: back to the login page.
+      store.remove('tv_token');
+      if (!AUTH_PAGES.test(location.pathname)) location.href = 'login.html';
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `Request failed (HTTP ${res.status})`);
+    }
+    if (res.status === 204) return null;
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
   function formatSize(bytes) {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
     return `${(bytes / 1048576).toFixed(1)} MB`;
   }
 
-  const MOCK_HISTORY = [
-    { id: 'tv_01', name: 'evidence_sample.pdf', hash: '9f3c4a…e71b', size: '2.4 MB', format: 'PDF', date: 'Today, 10:42 AM', integrity: 'verified', status: 'completed' },
-    { id: 'tv_02', name: 'suspect_email_thread.eml', hash: 'calculating…', size: '184 KB', format: 'EML', date: 'Today, 09:15 AM', integrity: 'verifying', status: 'processing' },
-    { id: 'tv_03', name: 'disk_image_summary.docx', hash: '2b8d4c…a0f9', size: '1.1 MB', format: 'DOCX', date: 'Today, 08:36 AM', integrity: 'verified', status: 'completed' },
-    { id: 'tv_04', name: 'suspicious_attachment.zip', hash: 'c7e0f5…3dd4', size: '3.7 MB', format: 'ZIP', date: 'Yesterday, 04:16 PM', integrity: 'verified', status: 'completed' },
-    { id: 'tv_05', name: 'corrupted_archive.zip', hash: 'e41b7a…92ac', size: '12.3 KB', format: 'ZIP', date: 'Yesterday, 03:05 PM', integrity: 'mismatch', status: 'failed' },
-    { id: 'tv_06', name: 'corporate_wire_receipt.pdf', hash: '5a6f0d…7e2b', size: '860 KB', format: 'PDF', date: 'Oct 21, 11:30 AM', integrity: 'verified', status: 'completed' },
-    { id: 'tv_07', name: 'forensic_memory_dump.dmp', hash: 'd09a3e…1c55', size: '240 MB', format: 'DMP', date: 'Oct 18, 02:47 PM', integrity: 'verified', status: 'completed' },
-  ];
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const today = new Date();
+    const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return `Today, ${time}`;
+    if (d.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`;
+    return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
+  }
+
+  /* ---------- Backend JSON -> the shape the pages already use ---------- */
+  function toUser(dto) {
+    const old = store.get('tv_user', {});
+    return { name: dto.fullName, email: dto.email, id: dto.accountCode, userId: dto.userId, photo: old.photo || null };
+  }
+
+  const INTEGRITY = { VERIFIED_INTACT: 'verified', VERIFYING: 'verifying', PENDING: 'verifying', MISMATCH_DETECTED: 'mismatch' };
+  const STATUS = { COMPLETED: 'completed', PROCESSING: 'processing', FAILED: 'failed' };
+  const RISK = { LOW: 'low', MEDIUM: 'medium', MEDIUM_HIGH: 'high', HIGH: 'high' };
+
+  function toAnalysis(dto) {
+    return {
+      id: dto.id,
+      evidenceId: dto.evidenceId,
+      name: dto.fileName,
+      hash: dto.sha256Hash,
+      size: formatSize(dto.fileSizeBytes),
+      sizeBytes: dto.fileSizeBytes,
+      format: dto.format,
+      date: formatDate(dto.startedAt),
+      createdAt: dto.startedAt,
+      uploadedAt: dto.startedAt,
+      type: (dto.analysisType || 'file').toLowerCase(),
+      integrity: INTEGRITY[dto.integrityStatus] || 'verifying',
+      status: STATUS[dto.status] || 'processing',
+      riskScore: dto.riskScore,
+      riskLevel: RISK[dto.riskLabel] || null,
+    };
+  }
 
   return {
     MOCK_MODE, store, formatSize,
 
-    getUser() { return store.get('tv_user', DEFAULT_USER); },
+    getUser() { return store.get('tv_user', { name: '', email: '', id: '', photo: null }); },
     setUser(user) { store.set('tv_user', user); },
     isLoggedIn() { return !!store.get('tv_token', null); },
-    logout() { store.remove('tv_token'); },
+
+    /** Asks the backend who is signed in; sends you to login if the session is gone. */
+    async refreshUser() {
+      const user = toUser(await request('GET', '/auth/me'));
+      store.set('tv_user', user);
+      return user;
+    },
+
+    async logout() {
+      try { await request('POST', '/auth/logout'); } catch { /* already signed out */ }
+      store.remove('tv_token');
+      store.remove('tv_user');
+    },
 
     async login(email, password) {
-      if (!MOCK_MODE) { const r = await request('POST', '/auth/login', { email, password }); store.set('tv_token', r.token); store.set('tv_user', r.user); return r; }
-      await delay(MOCK_DELAY);
-      const user = { ...this.getUser(), email };
-      store.set('tv_token', 'mock_' + Date.now()); store.set('tv_user', user);
+      const dto = await request('POST', '/auth/login', { json: { email, password } });
+      const user = toUser(dto);
+      store.set('tv_token', 'session'); // just a flag: the real login lives in the session cookie
+      store.set('tv_user', user);
       return { user };
     },
     async register({ name, email, password }) {
-      if (!MOCK_MODE) { const r = await request('POST', '/auth/register', { name, email, password }); store.set('tv_token', r.token); store.set('tv_user', r.user); return r; }
-      await delay(MOCK_DELAY);
-      const user = { ...DEFAULT_USER, name, email };
-      store.set('tv_token', 'mock_' + Date.now()); store.set('tv_user', user);
-      return { user };
+      // The signup form already checked "confirm password" and the terms checkbox.
+      await request('POST', '/auth/register', {
+        json: { fullName: name, email, password, confirmPassword: password, termsAccepted: true },
+      });
+      return this.login(email, password);
     },
     async requestPasswordReset(email) {
-      if (!MOCK_MODE) return request('POST', '/auth/forgot-password', { email });
-      await delay(MOCK_DELAY); return { message: 'Reset link sent.' };
+      return request('POST', '/auth/forgot-password', { json: { email } });
     },
     async resetPassword(token, password) {
-      if (!MOCK_MODE) return request('POST', '/auth/reset-password', { token, password });
-      await delay(MOCK_DELAY); return { message: 'Password updated.' };
+      return request('POST', '/auth/reset-password', { json: { token, password } });
     },
+
     async updateProfile(data) {
-      if (!MOCK_MODE) return request('PUT', '/account', data);
-      await delay(500); const user = { ...this.getUser(), ...data }; store.set('tv_user', user); return user;
+      const user = this.getUser();
+      // The profile photo is only kept in this browser for now (no backend column yet).
+      if ('photo' in data) { user.photo = data.photo; store.set('tv_user', user); }
+      if (!('name' in data) && !('email' in data)) return user;
+      const updated = { ...toUser(await request('PUT', '/account', { json: { name: data.name, email: data.email } })), photo: user.photo };
+      store.set('tv_user', updated);
+      return updated;
     },
     async changePassword(current, next) {
-      if (!MOCK_MODE) return request('PUT', '/account/password', { current, next });
-      await delay(600); return { message: 'Password changed.' };
+      return request('PUT', '/account/password', { json: { current, next } });
     },
     async deleteAccount() {
-      if (!MOCK_MODE) return request('DELETE', '/account');
-      await delay(700); store.remove('tv_token'); store.remove('tv_user'); return null;
+      await request('DELETE', '/account');
+      store.remove('tv_token'); store.remove('tv_user');
+      return null;
     },
 
     async submitAnalysis(file) {
-      if (!MOCK_MODE) {
-        const form = new FormData(); form.append('file', file);
-        const token = store.get('tv_token', null);
-        const res = await fetch(BASE_URL + '/analyses', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
-        if (!res.ok) throw new Error(`Upload failed (HTTP ${res.status})`);
-        return res.json();
-      }
-      await delay(1800);
-      const result = { id: 'tv_' + Date.now(), name: file.name, size: formatSize(file.size), hash: randomHex(64), uploadedAt: new Date().toISOString() };
+      const form = new FormData(); form.append('file', file);
+      const result = toAnalysis(await request('POST', '/analyses', { form }));
       store.set('tv_last_analysis', result);
       return result;
     },
+    /** Returns an array (for the dashboard) that also has .items and .total (for the history page). */
     async getAnalyses() {
-      if (!MOCK_MODE) return request('GET', '/analyses');
-      await delay(300); return { items: MOCK_HISTORY, total: 128 };
+      const data = await request('GET', '/analyses');
+      const list = data.items.map(toAnalysis);
+      list.items = list;
+      list.total = data.total;
+      return list;
     },
     async getAnalysis(id) {
-      if (!MOCK_MODE) return request('GET', `/analyses/${id}`);
-      await delay(200); return store.get('tv_last_analysis', null);
+      return toAnalysis(await request('GET', `/analyses/${encodeURIComponent(id)}`));
     },
     reportUrl(id) { return `${BASE_URL}/analyses/${id}/report`; },
   };
