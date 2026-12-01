@@ -70,7 +70,7 @@ public class AuthService {
             int number = secureRandom.nextInt(1_000_000);
 
             accountCode = String.format("TV-%d-%06d", Year.now().getValue(),number);
-        }while(userRepository.existByAccountCode(accountCode));
+        }while(userRepository.existsByAccountCode(accountCode));
 
         return accountCode;
     }
