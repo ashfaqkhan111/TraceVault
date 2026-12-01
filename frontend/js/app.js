@@ -7,6 +7,9 @@
     window.location.href = 'login.html';
     return;
   }
+  // Double-check with the backend that the session is still valid
+  // (if it expired, the API layer sends the user to login.html).
+  if (!TraceVaultAPI.MOCK_MODE) TraceVaultAPI.refreshUser().catch(() => {});
 
   // Show the signed-in user everywhere it appears.
   const user = TraceVaultAPI.getUser();
@@ -30,8 +33,8 @@
   scrim && scrim.addEventListener('click', () => setOpen(false));
 
   // Log out buttons.
-  document.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', () => {
-    TraceVaultAPI.logout();
+  document.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', async () => {
+    await TraceVaultAPI.logout();
     window.location.href = 'login.html';
   }));
 
