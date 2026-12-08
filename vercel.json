@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ],
+  "redirects": [
+    { "source": "/dashboard", "destination": "/frontend/pages/dashboard.html", "permanent": false },
+    { "source": "/login", "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/signup", "destination": "/frontend/pages/signup.html", "permanent": false },
+    { "source": "/upload", "destination": "/frontend/pages/new-verification.html", "permanent": false },
+    { "source": "/report", "destination": "/frontend/pages/report.html", "permanent": false },
+    { "source": "/history", "destination": "/frontend/pages/history.html", "permanent": false },
+    { "source": "/notifications", "destination": "/frontend/pages/notifications.html", "permanent": false },
+    { "source": "/profile", "destination": "/frontend/pages/profile.html", "permanent": false },
+    { "source": "/settings", "destination": "/frontend/pages/settings.html", "permanent": false }
+  ]
+}

@@ -51,6 +51,21 @@ public class CustodyEventService {
         return custodyEventRepository.save(event);
     }
 
+    @Transactional
+    public CustodyEvent appendAutomatedEvent(com.tracevault.backend.entity.Evidence evidence,
+                                             CustodyActorType actorType,
+                                             com.tracevault.backend.entity.User actorUser,
+                                             String action,
+                                             String hashAtEvent) {
+        CustodyEvent event = new CustodyEvent();
+        event.setEvidence(evidence);
+        event.setActorType(actorType);
+        event.setActorUser(actorUser);
+        event.setAction(action);
+        event.setHashAtEvent(hashAtEvent);
+        return custodyEventRepository.save(event);
+    }
+
     private String calculateCurrentHash(String storagePath) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

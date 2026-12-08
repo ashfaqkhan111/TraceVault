@@ -13,9 +13,16 @@
     if (!UI.isEmail(email)) { UI.setError('fInfoEmail', 'Enter a valid email address.'); ok = false; }
     if (!ok) return;
     const btn = info.querySelector('[type=submit]'); UI.setLoading(btn, true);
-    await TraceVaultAPI.updateProfile({ name, email }); UI.setLoading(btn, false);
-    document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
-    UI.toast('Personal information updated.');
+    try {
+      await TraceVaultAPI.updateProfile({ name, email });
+      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
+      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = email; });
+      UI.toast('Personal information updated.');
+    } catch (err) {
+      UI.setError('fInfoEmail', err.message || 'Could not update personal information.');
+    } finally {
+      UI.setLoading(btn, false);
+    }
   });
 
   const pw = document.getElementById('pwForm');
@@ -29,8 +36,14 @@
     if (next !== conf) { UI.setError('fConf', 'Passwords do not match.'); ok = false; }
     if (!ok) return;
     const btn = pw.querySelector('[type=submit]'); UI.setLoading(btn, true);
-    await TraceVaultAPI.changePassword(cur, next); UI.setLoading(btn, false);
-    pw.reset(); UI.toast('Password changed.');
+    try {
+      await TraceVaultAPI.changePassword(cur, next);
+      pw.reset(); UI.toast('Password changed.');
+    } catch (err) {
+      UI.setError('fCur', err.message || 'Could not change password.');
+    } finally {
+      UI.setLoading(btn, false);
+    }
   });
 
   const prefs = TraceVaultAPI.store.get('tv_prefs', { email: true, verification: true });

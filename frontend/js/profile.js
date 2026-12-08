@@ -3,8 +3,18 @@
    ============================================================ */
 (() => {
   const user = () => TraceVaultAPI.getUser();
-  const initials = () => window.TV_USER_INITIALS || 'AK';
+  const initials = () => window.TV_USER_INITIALS || 'TV';
   let pendingPhoto = null;
+
+  // Populate live account metadata (ID, created date, last sign-in)
+  const u0 = user();
+  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
+  const fmtDt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now');
+  document.querySelectorAll('[data-user-id]').forEach((el) => { el.textContent = u0.id || 'TV-2026-0001'; });
+  document.querySelectorAll('[data-user-created]').forEach((el) => { el.textContent = fmtDate(u0.createdAt); });
+  document.querySelectorAll('[data-user-last-signin]').forEach((el) => { el.textContent = fmtDt(u0.lastSignInAt); });
+  const editIdInput = document.getElementById('editId');
+  if (editIdInput && u0.id) editIdInput.value = u0.id;
 
   function paintAvatar(el, photo) {
     el.textContent = '';
@@ -55,11 +65,16 @@
     if (!UI.isEmail(email)) { UI.setError('fEditEmail', 'Enter a valid email address.'); ok = false; }
     if (!ok) return;
     const btn = form.querySelector('[type=submit]'); UI.setLoading(btn, true);
-    await TraceVaultAPI.updateProfile({ name, email });
-    UI.setLoading(btn, false);
-    document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
-    document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = email; });
-    window.TV_USER_INITIALS = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-    paintAll(); UI.closeModal('editModal'); UI.toast('Profile updated.');
+    try {
+      await TraceVaultAPI.updateProfile({ name, email });
+      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
+      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = email; });
+      window.TV_USER_INITIALS = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+      paintAll(); UI.closeModal('editModal'); UI.toast('Profile updated.');
+    } catch (err) {
+      UI.setError('fEditEmail', err.message || 'Could not update profile.');
+    } finally {
+      UI.setLoading(btn, false);
+    }
   });
 })();

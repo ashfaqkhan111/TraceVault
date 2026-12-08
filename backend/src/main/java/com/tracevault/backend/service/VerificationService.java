@@ -24,6 +24,7 @@ import com.tracevault.backend.enms.EvidenceFormat;
 import com.tracevault.backend.repository.AnalysisRepository;
 import com.tracevault.backend.repository.InvestigationCaseRepository;
 import com.tracevault.backend.repository.UserRepository;
+import com.tracevault.backend.service.forensic.ForensicOrchestratorService;
 
 /**
  * The simple "upload a file and verify it" flow used by the dashboard.
@@ -38,17 +39,20 @@ public class VerificationService {
     private final AnalysisRepository analysisRepository;
     private final InvestigationCaseRepository caseRepository;
     private final UserRepository userRepository;
+    private final ForensicOrchestratorService forensicOrchestratorService;
 
     public VerificationService(EvidenceService evidenceService,
                                AnalysisService analysisService,
                                AnalysisRepository analysisRepository,
                                InvestigationCaseRepository caseRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               ForensicOrchestratorService forensicOrchestratorService) {
         this.evidenceService = evidenceService;
         this.analysisService = analysisService;
         this.analysisRepository = analysisRepository;
         this.caseRepository = caseRepository;
         this.userRepository = userRepository;
+        this.forensicOrchestratorService = forensicOrchestratorService;
     }
 
     @Transactional
@@ -65,10 +69,29 @@ public class VerificationService {
         Evidence evidence = evidenceService.uploadEvidence(
                 personalCase.getCaseId(), user.getUserId(), file, format, null);
 
-        AnalysisType type = format == EvidenceFormat.EML ? AnalysisType.EMAIL : AnalysisType.FILE;
-        // Stays PROCESSING until the forensic check modules are built and complete it.
+        AnalysisType type = switch (format) {
+            case EML -> AnalysisType.EMAIL;
+            case EXE -> AnalysisType.MALWARE;
+            default -> AnalysisType.FILE;
+        };
         Analysis analysis = analysisService.requestAnalysis(evidence.getEvidenceId(), user.getUserId(), type);
-        return AnalysisSummaryDTO.from(analysis);
+        Analysis completed = forensicOrchestratorService.runPipeline(analysis, user, false);
+        return AnalysisSummaryDTO.from(completed);
+    }
+
+    @Transactional
+    public AnalysisSummaryDTO reanalyze(UUID userId, UUID analysisId) {
+        Analysis existing = analysisRepository.findById(analysisId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Analysis not found."));
+        if (!existing.getRequestedBy().getUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Analysis not found.");
+        }
+        User user = existing.getRequestedBy();
+        Evidence evidence = existing.getEvidence();
+        Analysis fresh = analysisService.requestAnalysis(
+                evidence.getEvidenceId(), user.getUserId(), existing.getAnalysisType());
+        Analysis completed = forensicOrchestratorService.runPipeline(fresh, user, true);
+        return AnalysisSummaryDTO.from(completed);
     }
 
     @Transactional(readOnly = true)
@@ -92,8 +115,9 @@ public class VerificationService {
     private EvidenceFormat detectFormat(String originalName) {
         String name = originalName == null ? "" : Path.of(originalName).getFileName().toString();
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT) : "";
+        String normalized = "JPEG".equals(ext) ? "JPG" : ext;
         try {
-            return EvidenceFormat.valueOf(ext);
+            return EvidenceFormat.valueOf(normalized);
         } catch (IllegalArgumentException e) {
             String supported = Arrays.stream(EvidenceFormat.values())
                     .map(f -> "." + f.name().toLowerCase(Locale.ROOT))

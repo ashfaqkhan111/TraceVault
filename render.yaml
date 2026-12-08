@@ -1,0 +1,39 @@
+# Optional: Deploy the Java Spring Boot Backend + PostgreSQL on Render
+databases:
+  - name: tracevault-db
+    databaseName: tracevault
+    user: tracevault
+    plan: free
+
+services:
+  - type: web
+    name: tracevault-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: tracevault-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: tracevault-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: tracevault-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: tracevault-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: tracevault-db
+          property: password
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TRACEVAULT_CORS_ORIGINS
+        value: https://*.vercel.app,http://localhost:*

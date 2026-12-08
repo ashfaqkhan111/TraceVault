@@ -9,5 +9,6 @@ public enum EvidenceFormat {
     DOCX,
     ODT,
     ZIP,
-    DMP
+    DMP,
+    EXE
 }

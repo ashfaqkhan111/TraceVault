@@ -54,8 +54,8 @@
         <p>or click the button below to browse your device</p>
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
         <label class="btn btn--primary" for="fileInput"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Browse Files</label>
-        <input type="file" id="fileInput" class="sr-only" accept=".pdf,.jpg,.jpeg,.png,.eml,.msg,.zip,.docx,.exe" />
-        <small>Supported: PDF &bull; JPG &bull; PNG &bull; EML &bull; MSG &bull; ZIP &bull; DOCX &bull; EXE</small>
+        <input type="file" id="fileInput" class="sr-only" accept=".pdf,.jpg,.jpeg,.png,.eml,.docx,.odt,.zip,.apk,.dmp,.exe" />
+        <small>Supported: PDF &bull; JPG &bull; PNG &bull; EML &bull; DOCX &bull; ODT &bull; ZIP &bull; APK &bull; DMP &bull; EXE</small>
         <small>Maximum file size: 100 MB</small>
         <small>Maximum files: 1</small>
       </div>
@@ -72,6 +72,7 @@
 <div class="modal" id="startedModal" role="dialog" aria-modal="true" aria-label="Investigation started">
   <div class="loading-box"><div class="spinner"></div>Investigation Started</div>
 </div>
+<script src="../js/forensic-engine.js"></script>
 <script src="../js/api.js"></script>
 <script src="../js/ui.js"></script>
 <script src="../js/app.js"></script>

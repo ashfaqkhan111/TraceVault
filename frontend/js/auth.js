@@ -64,8 +64,21 @@
     const email = val(forgot, 'email');
     if (!isEmail(email)) { setError('fEmail', 'Enter the email address you registered with.'); return; }
     const btn = forgot.querySelector('[type=submit]'); setLoading(btn, true);
-    try { await TraceVaultAPI.requestPasswordReset(email); toast(`If ${email} is registered, a reset link is on its way.`); }
-    catch (err) { toast(err.message || 'Could not send the reset link.', 'error'); }
+    try {
+      const res = await TraceVaultAPI.requestPasswordReset(email);
+      toast(`If ${email} is registered, a reset link is on its way.`);
+      if (res && res.resetToken) {
+        let box = document.getElementById('devResetLink');
+        if (!box) {
+          box = document.createElement('p');
+          box.id = 'devResetLink';
+          box.style.cssText = 'margin-top:14px;font-size:13px;padding:10px 12px;border-radius:8px;background:#ECFDF5;color:#065F46';
+          forgot.appendChild(box);
+        }
+        const href = `reset-password.html?token=${encodeURIComponent(res.resetToken)}`;
+        box.innerHTML = `Demo reset link ready: <a href="${href}" style="font-weight:700;color:#047857;text-decoration:underline">Continue to Reset Password &rarr;</a>`;
+      }
+    } catch (err) { toast(err.message || 'Could not send the reset link.', 'error'); }
     setLoading(btn, false);
   });
 
@@ -84,5 +97,13 @@
     catch (err) { toast(err.message || 'Could not reset the password.', 'error'); setLoading(btn, false); }
   });
 
-  document.querySelectorAll('[data-google]').forEach((b) => b.addEventListener('click', () => toast('Google sign-in will be available once the backend is connected.')));
+  document.querySelectorAll('[data-google]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      await TraceVaultAPI.login('demo@tracevault.io', 'Demo1234!');
+      toast('Signed in with Demo Investigator account.');
+      showSuccess();
+    } catch {
+      toast('Use email sign-in or create a new account below.');
+    }
+  }));
 })();

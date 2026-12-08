@@ -39,7 +39,7 @@
   const ACTION = {
     completed: (it) => `<a class="btn" href="report.html?id=${encodeURIComponent(it.id)}">${I.eye}View Report</a>`,
     processing: () => `<a class="btn btn--prog" href="notifications.html">${I.clock}View Progress</a>`,
-    failed: (it) => `<button class="btn btn--re" type="button" data-reanalyze="${esc(it.name)}">${I.rotate}Re-analyze</button>`,
+    failed: (it) => `<button class="btn btn--re" type="button" data-reanalyze="${esc(it.id)}" data-reanalyze-name="${esc(it.name)}">${I.rotate}Re-analyze</button>`,
   };
   const TONE = { completed: '', processing: ' hist-row--yellow', failed: ' hist-row--red' };
 
@@ -62,13 +62,18 @@
       </div>`).join('') : '<p class="empty-state">No verifications match your search.</p>';
     const filtered = rows.length !== items.length;
     countEl.textContent = filtered ? `Showing ${rows.length} matching items on this page` : `Showing ${items.length} of ${total} registered evidence items`;
-    const from = (page - 1) * 7 + 1;
-    pagerInfo.textContent = `Showing ${from}-${from + items.length - 1} of ${total} items`;
+    const from = rows.length ? (page - 1) * 7 + 1 : 0;
+    const to = rows.length ? Math.min(from + rows.length - 1, total) : 0;
+    pagerInfo.textContent = total ? `Showing ${from}-${to} of ${total} items` : 'No items yet';
   }
 
   function renderPager() {
-    const pages = Math.ceil(total / 7);
-    const nums = [1, 2, 3, '…', pages];
+    const pages = Math.max(1, Math.ceil(total / 7));
+    const nums = [];
+    for (let i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i);
+      else if (nums[nums.length - 1] !== '…') nums.push('…');
+    }
     pager.innerHTML = `<button type="button" data-page="${Math.max(1, page - 1)}" aria-label="Previous page">${I.left}</button>` +
       nums.map((n) => (n === '…' ? '<span>…</span>' : `<button type="button" data-page="${n}" class="${n === page ? 'is-active' : ''}">${n}</button>`)).join('') +
       `<button type="button" data-page="${Math.min(pages, page + 1)}" aria-label="Next page">${I.right}</button>`;
@@ -77,7 +82,10 @@
   async function load() {
     listEl.innerHTML = '<p class="empty-state">Loading…</p>';
     const res = await TraceVaultAPI.getAnalyses({ page });
-    items = res.items; total = res.total;
+    const all = res.items || [];
+    total = all.length;
+    const start = (page - 1) * 7;
+    items = all.slice(start, start + 7);
     render(); renderPager();
   }
 
@@ -92,7 +100,21 @@
     render();
   });
   pager.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; page = +b.dataset.page; load(); });
-  listEl.addEventListener('click', (e) => { const b = e.target.closest('[data-reanalyze]'); if (b) UI.toast(`Re-analysis of ${b.dataset.reanalyze} queued.`); });
+  listEl.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-reanalyze]');
+    if (!b) return;
+    const id = b.dataset.reanalyze;
+    const name = b.dataset.reanalyzeName || 'file';
+    b.disabled = true;
+    UI.toast(`Re-analyzing ${name}…`);
+    try {
+      const fresh = await TraceVaultAPI.reanalyze(id);
+      window.location.href = `report.html?id=${encodeURIComponent(fresh.id)}`;
+    } catch (err) {
+      b.disabled = false;
+      UI.toast(err.message || 'Re-analysis failed.', 'error');
+    }
+  });
   document.getElementById('refreshBtn').addEventListener('click', load);
   document.getElementById('exportCsv').addEventListener('click', () => {
     const head = ['File name', 'SHA-256', 'Size', 'Format', 'Date analyzed', 'Integrity', 'Status'];

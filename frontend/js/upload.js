@@ -3,7 +3,7 @@
    ============================================================ */
 (() => {
   const MAX = 100 * 1024 * 1024;
-  const ALLOWED = ['pdf', 'jpg', 'jpeg', 'png', 'eml', 'msg', 'zip', 'docx', 'exe'];
+  const ALLOWED = ['pdf', 'jpg', 'jpeg', 'png', 'eml', 'docx', 'odt', 'zip', 'apk', 'dmp', 'exe'];
   const drop = document.getElementById('dropzone');
   const input = document.getElementById('fileInput');
   const list = document.getElementById('fileList');

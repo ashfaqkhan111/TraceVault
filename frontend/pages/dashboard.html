@@ -46,17 +46,16 @@
 </header>
 
     <div class="grid-2">
-      <div class="card stat"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><div><small>Total Submissions</small><strong data-stat="total">30</strong><span>Files submitted this month</span></div></div>
-      <div class="card stat"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><div><small>Suspicious Findings</small><strong data-stat="suspicious">12</strong><span>Reports created this month</span></div></div>
+      <div class="card stat"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><div><small>Total Submissions</small><strong data-stat="total">0</strong><span>Files submitted to TraceVault</span></div></div>
+      <div class="card stat"><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><div><small>Suspicious Findings</small><strong data-stat="suspicious">0</strong><span>Analyses with elevated risk</span></div></div>
     </div>
     <section class="card mt-25">
       <div class="card__head"><h2>Recent Verifications</h2><a href="history.html" class="link-more">View All <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div>
       <div style="overflow-x:auto">
         <table class="table">
           <thead><tr><th>File Name</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
-          <tbody>
-            <tr><td>passport.pdf</td><td><span class="badge badge--green"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Completed</span></td><td class="muted">Jul 31, 2026</td><td><a href="report.html" class="row-action"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Download</a></td></tr>
-            <tr><td>medical.pdf</td><td><span class="badge badge--yellow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>Processing</span></td><td class="muted">Jul 31, 2026</td><td><a href="history.html" class="row-action row-action--yellow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>View Status</a></td></tr>
+          <tbody data-recent-body>
+            <tr><td colspan="4" class="muted">Loading recent verifications…</td></tr>
           </tbody>
         </table>
       </div>
@@ -64,43 +63,40 @@
 
     <h2 class="section-title">Analysis Breakdown</h2>
     <div class="grid-3">
-      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><strong>14</strong></div><h3>Email Forensics</h3><p>Headers and suspicious links checked</p><div class="progress"><span style="width:47%"></span></div></div>
-      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span><strong>11</strong></div><h3>File Forensics</h3><p>Metadata and SHA-256 integrity checks</p><div class="progress"><span style="width:37%"></span></div></div>
-      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span><strong>5</strong></div><h3>Malware Triage</h3><p>Trojan and suspicious file screening</p><div class="progress"><span style="width:17%"></span></div></div>
+      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><strong data-bk="email">0</strong></div><h3>Email Forensics</h3><p>Headers and suspicious links checked</p><div class="progress"><span data-bk-bar="email" style="width:0%"></span></div></div>
+      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></span><strong data-bk="file">0</strong></div><h3>File Forensics</h3><p>Metadata and SHA-256 integrity checks</p><div class="progress"><span data-bk-bar="file" style="width:0%"></span></div></div>
+      <div class="card breakdown"><div class="breakdown__top"><span class="tile tile--40"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span><strong data-bk="malware">0</strong></div><h3>Malware Triage</h3><p>Trojan and suspicious file screening</p><div class="progress"><span data-bk-bar="malware" style="width:0%"></span></div></div>
     </div>
 
     <div class="dash-bottom">
       <section class="card">
-        <div class="card__head"><h2>Investigation Timeline</h2><a href="report.html#timeline" class="link-more">Full timeline <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div>
-        <ul class="timeline">
-          <li><span class="tile tile--32"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><strong>passport.pdf verification completed</strong><span>Hash verified, no tampering detected &middot; Jul 31, 2026</span></div></li>
-          <li><span class="tile tile--32 tile--yellow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><div><strong>Suspicious link found in email header</strong><span>Flagged for investigator review &middot; Jul 31, 2026</span></div></li>
-          <li><span class="tile tile--32"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span><div><strong>medical.pdf analysis started</strong><span>Metadata extraction in progress &middot; Jul 31, 2026</span></div></li>
-          <li><span class="tile tile--32"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><div><strong>New evidence added to case</strong><span>Chain of custody record created &middot; Jul 30, 2026</span></div></li>
-          <li><span class="tile tile--32"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><div><strong>Case TV-2026-014 opened</strong><span>Investigator assigned &middot; Jul 30, 2026</span></div></li>
+        <div class="card__head"><h2>Investigation Timeline</h2><a href="report.html#timeline" class="link-more" data-timeline-link>Full timeline <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a></div>
+        <ul class="timeline" data-dash-timeline>
+          <li><span class="tile tile--32"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span><div><strong>Loading timeline…</strong><span>Fetching latest investigation activity</span></div></li>
         </ul>
       </section>
       <div class="stack">
         <section class="card">
           <div class="card__head"><h2>AI Analysis Summary</h2></div>
           <div class="card__body ai-summary">
-            <p>12 of 30 submissions this month contain suspicious characteristics. Most findings relate to email header mismatches and altered file metadata. Review flagged items before finalizing reports.</p>
-            <a href="report.html" class="btn btn--primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Generate PDF Report</a>
+            <p data-ai-overview>Loading forensic overview…</p>
+            <a href="new-verification.html" class="btn btn--primary" data-dash-report-btn><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Generate PDF Report</a>
           </div>
         </section>
         <section class="card">
           <div class="card__head"><h2>Evidence Integrity</h2></div>
-          <ul class="card__body integrity">
-            <li><div><strong>passport.pdf</strong><small>SHA-256 &middot; 9f2c4a…e71b</small></div><span class="badge badge--green">Verified</span></li>
-            <li><div><strong>medical.pdf</strong><small>SHA-256 &middot; calculating…</small></div><span class="badge badge--yellow">Pending</span></li>
+          <ul class="card__body integrity" data-dash-integrity>
+            <li><div><strong>Loading…</strong><small>SHA-256 verification status</small></div></li>
           </ul>
         </section>
       </div>
     </div>
   </div>
 </main>
+<script src="../js/forensic-engine.js"></script>
 <script src="../js/api.js"></script>
 <script src="../js/ui.js"></script>
 <script src="../js/app.js"></script>
+<script src="../js/dashboard.js"></script>
 </body>
 </html>

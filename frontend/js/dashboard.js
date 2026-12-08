@@ -1,278 +1,153 @@
 /* ============================================================
-   TraceVault — Dashboard Module
-   Stats, recent analyses list, quick actions, risk overview,
-   activity timeline, sidebar toggle.
+   TraceVault — Live Dashboard
+   Populates stats, recent verifications, module breakdown,
+   investigation timeline, AI overview, and integrity status.
    ============================================================ */
+(async () => {
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const svg = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 
-const TraceVaultDashboard = (() => {
+  const ICONS = {
+    check: svg('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),
+    loader: svg('<path d="M21 12a9 9 0 1 1-6.219-8.56"/>'),
+    alert: svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+    download: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>'),
+    eye: svg('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'),
+    clock: svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+    upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'),
+    hash: svg('<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/>'),
+    doc: svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>'),
+    spark: svg('<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>'),
+  };
 
-  /* ---------- Toast ---------- */
-  function toast(msg, type = 'info') {
-    const icons = { success:'✅', error:'⚠', warning:'⚠', info:'ℹ' };
-    const c = document.getElementById('toastContainer');
-    if (!c) return;
-    const t = document.createElement('div');
-    t.className = `toast toast--${type}`;
-    t.innerHTML = `<span class="toast__icon">${icons[type]||'ℹ'}</span><span class="toast__msg">${msg}</span>`;
-    c.appendChild(t);
-    setTimeout(() => t.remove(), 3500);
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
-  /* ---------- File icon by extension ---------- */
-  function fileIcon(filename) {
-    const ext = (filename.split('.').pop() || '').toLowerCase();
-    const map = {
-      pdf:'📄', doc:'📝', docx:'📝', xls:'📊', xlsx:'📊',
-      ppt:'📋', pptx:'📋', eml:'📧', msg:'📧',
-      jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️',
-      exe:'⚙️', dll:'⚙️', zip:'🗜️', tar:'🗜️', gz:'🗜️',
-      txt:'📄', csv:'📊', json:'📋', xml:'📋',
+  function shortHash(h) {
+    if (!h || h.length < 14) return h || '—';
+    return `${h.slice(0, 6)}…${h.slice(-4)}`;
+  }
+
+  function statusBadge(status) {
+    if (status === 'COMPLETED') return `<span class="badge badge--green">${ICONS.check}Completed</span>`;
+    if (status === 'FAILED') return `<span class="badge badge--red">${ICONS.alert}Failed</span>`;
+    return `<span class="badge badge--yellow">${ICONS.loader}Processing</span>`;
+  }
+
+  function integrityBadge(st) {
+    if (st === 'VERIFIED_INTACT') return '<span class="badge badge--green">Verified</span>';
+    if (st === 'MISMATCH_DETECTED') return '<span class="badge badge--red">Mismatch</span>';
+    return '<span class="badge badge--yellow">Pending</span>';
+  }
+
+  function timelineIcon(type) {
+    if (type === 'UPLOAD') return { cls: '', icon: ICONS.upload };
+    if (type === 'HASH') return { cls: '', icon: ICONS.hash };
+    if (type === 'METADATA') return { cls: ' tile--yellow', icon: ICONS.doc };
+    if (type === 'TRIAGE') return { cls: ' tile--yellow', icon: ICONS.alert };
+    if (type === 'REPORT') return { cls: '', icon: ICONS.spark };
+    return { cls: '', icon: ICONS.check };
+  }
+
+  try {
+    const data = await TraceVaultAPI.getDashboard();
+
+    // 1. Stat cards
+    const totalEl = document.querySelector('[data-stat="total"]');
+    const suspEl = document.querySelector('[data-stat="suspicious"]');
+    if (totalEl) totalEl.textContent = data.totalSubmissions ?? 0;
+    if (suspEl) suspEl.textContent = data.suspiciousAnalyses ?? 0;
+
+    // 2. Breakdown cards
+    const bk = data.breakdown || { emailCount: 0, fileCount: 0, malwareCount: 0 };
+    const denom = Math.max(1, data.totalSubmissions || 0);
+    const setBk = (key, val) => {
+      const n = document.querySelector(`[data-bk="${key}"]`);
+      const b = document.querySelector(`[data-bk-bar="${key}"]`);
+      if (n) n.textContent = val;
+      if (b) b.style.width = `${Math.round((val / denom) * 100)}%`;
     };
-    return map[ext] || '📁';
-  }
+    setBk('email', bk.emailCount || 0);
+    setBk('file', bk.fileCount || 0);
+    setBk('malware', bk.malwareCount || 0);
 
-  /* ---------- Risk badge ---------- */
-  function riskBadge(level) {
-    const map = {
-      high:   { cls: 'badge--danger',  label: 'High Risk' },
-      medium: { cls: 'badge--warning', label: 'Medium Risk' },
-      low:    { cls: 'badge--success', label: 'Low Risk' },
-    };
-    const b = map[level] || map.low;
-    return `<span class="badge ${b.cls}">${b.label}</span>`;
-  }
-
-  /* ---------- Relative time ---------- */
-  function relativeTime(isoStr) {
-    const diff = Date.now() - new Date(isoStr).getTime();
-    const m = Math.floor(diff / 60000);
-    if (m < 1)  return 'just now';
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h ago`;
-    const d = Math.floor(h / 24);
-    return `${d}d ago`;
-  }
-
-  /* ---------- Render recent analysis card ---------- */
-  function renderAnalysisCard(a) {
-    const icon  = fileIcon(a.name);
-    const level = a.riskLevel || 'low';
-    const badgeCls = { high:'badge-red', medium:'badge-amber', low:'badge-green' };
-    const badgeLbl = { high:'High Risk', medium:'Medium Risk', low:'Low Risk' };
-    return `
-      <div class="ana-card" onclick="window.location.href='results.html?id=${a.id}'">
-        <div class="ana-card__ico">${svgForExt(a.name)}</div>
-        <div class="ana-card__info">
-          <div class="ana-card__name">${escapeHtml(a.name)}</div>
-          <div class="ana-card__meta">
-            <span>${capitalize(a.type || 'file')}</span>
-            <span>${relativeTime(a.createdAt)}</span>
-            ${a.counts ? `<span>⚠ ${a.counts.critical + a.counts.warning} findings</span>` : ''}
-          </div>
-        </div>
-        <div class="ana-card__actions">
-          <span class="badge ${badgeCls[level]||'badge-green'}">${badgeLbl[level]||'Low Risk'}</span>
-        </div>
-      </div>`;
-  }
-
-  function svgForExt(name) {
-    const ext = (name.split('.').pop()||'').toLowerCase();
-    const emailExts = ['eml','msg'];
-    const imgExts   = ['jpg','jpeg','png','gif','webp'];
-    if (emailExts.includes(ext)) return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>`;
-    if (imgExts.includes(ext))   return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`;
-    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>`;
-  }
-
-  /* ---------- Render activity timeline item ---------- */
-  function renderTimelineItem(a) {
-    return `
-      <div class="tl-item">
-        <div class="tl-item__time">${relativeTime(a.createdAt)}</div>
-        <div class="tl-item__title">Analysis: ${escapeHtml(a.name)}</div>
-        <div class="tl-item__desc">
-          ${capitalize(a.type)} · Risk ${a.riskScore}/100 · ${a.counts?.critical || 0} critical finding${a.counts?.critical !== 1 ? 's' : ''}
-        </div>
-      </div>`;
-  }
-
-  /* ---------- Compute stats from analyses array ---------- */
-  function computeStats(analyses) {
-    const total    = analyses.length;
-    const threats  = analyses.filter(a => a.riskLevel === 'high').length;
-    const clean    = analyses.filter(a => a.riskLevel === 'low').length;
-    const reports  = total; // every analysis can produce a report
-
-    const critical = analyses.reduce((s, a) => s + (a.counts?.critical || 0), 0);
-    const warning  = analyses.reduce((s, a) => s + (a.counts?.warning  || 0), 0);
-    const info     = analyses.reduce((s, a) => s + (a.counts?.info     || 0), 0);
-
-    return { total, threats, clean, reports, critical, warning, info };
-  }
-
-  /* ---------- Update risk overview bars ---------- */
-  function updateRiskBars(stats) {
-    const max = Math.max(stats.critical, stats.warning, stats.info, stats.clean, 1);
-    const pct = v => Math.round((v / max) * 100);
-
-    ['critical', 'warning', 'info', 'clean'].forEach(key => {
-      const bar   = document.getElementById('risk' + capitalize(key));
-      const count = document.getElementById('risk' + capitalize(key) + 'Count');
-      if (bar)   bar.style.width   = pct(stats[key]) + '%';
-      if (count) count.textContent = stats[key];
-    });
-  }
-
-  /* ---------- Sidebar toggle ---------- */
-  function initSidebarToggle() {
-    const toggle  = document.getElementById('sidebarToggle');
-    const sidebar = document.getElementById('sidebar');
-    toggle?.addEventListener('click', () => {
-      sidebar?.classList.toggle('open');
-    });
-    // close on outside click (mobile)
-    document.addEventListener('click', e => {
-      if (sidebar?.classList.contains('open') &&
-          !sidebar.contains(e.target) &&
-          e.target !== toggle) {
-        sidebar.classList.remove('open');
-      }
-    });
-  }
-
-  /* ---------- Smooth scroll to upload ---------- */
-  function scrollToUpload() {
-    const el = document.getElementById('upload');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  /* ---------- Open last report ---------- */
-  function openLastReport() {
-    const analyses = JSON.parse(localStorage.getItem('tv_analyses') || '[]');
-    if (!analyses.length) { toast('No analyses yet. Run your first one!', 'info'); return; }
-    window.location.href = `results.html?id=${analyses[0].id}`;
-  }
-
-  /* ---------- Analysis type option selector ---------- */
-  function initTypeSelector() {
-    document.querySelectorAll('.analysis-type-option').forEach(opt => {
-      opt.addEventListener('click', () => {
-        document.querySelectorAll('.analysis-type-option').forEach(o => o.classList.remove('selected'));
-        opt.classList.add('selected');
-      });
-    });
-  }
-
-  /* ---------- Main init ---------- */
-  async function init() {
-    initSidebarToggle();
-    initTypeSelector();
-
-    // Greet user
-    const user = TraceVaultAuth.getUser();
-    if (user) {
-      const hour    = new Date().getHours();
-      const greet   = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-      const nameEl  = document.getElementById('welcomeName');
-      if (nameEl) nameEl.textContent = user.firstName || 'Investigator';
-      // update greeting text directly
-      const greetEl = document.querySelector('.welcome-banner__greeting');
-      if (greetEl) {
-        greetEl.innerHTML = `${greet}, <span id="welcomeName">${user.firstName || 'Investigator'}</span> 👋`;
+    // 3. Recent Verifications table
+    const tbody = document.querySelector('[data-recent-body]');
+    const recent = data.recentAnalyses || [];
+    if (tbody) {
+      if (!recent.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="muted">No evidence uploaded yet. <a href="new-verification.html" style="color:var(--green);font-weight:600">Start your first verification &rarr;</a></td></tr>';
+      } else {
+        tbody.innerHTML = recent.map((a) => {
+          const action = a.status === 'COMPLETED'
+            ? `<a href="report.html?id=${encodeURIComponent(a.id)}" class="row-action">${ICONS.eye}View Report</a>`
+            : `<a href="history.html" class="row-action row-action--yellow">${ICONS.clock}View Status</a>`;
+          return `<tr>
+            <td><a href="report.html?id=${encodeURIComponent(a.id)}" style="font-weight:600;color:inherit;text-decoration:none">${esc(a.fileName)}</a></td>
+            <td>${statusBadge(a.status)}</td>
+            <td class="muted">${esc(fmtDate(a.startedAt))}</td>
+            <td>${action}</td>
+          </tr>`;
+        }).join('');
       }
     }
 
-    // scroll to #upload if hash present
-    if (window.location.hash === '#upload') scrollToUpload();
-    document.getElementById('startAnalysisBtn')?.addEventListener('click', scrollToUpload);
-    document.getElementById('navUpload')?.addEventListener('click', e => {
-      e.preventDefault(); scrollToUpload();
-    });
-
-    // Load analyses
-    try {
-      const analyses = await TraceVaultAPI.getAnalyses();
-      const stats    = computeStats(analyses);
-
-      // Update stat cards
-      animateCount('statTotal',   stats.total);
-      animateCount('statThreats', stats.threats);
-      animateCount('statClean',   stats.clean);
-      animateCount('statReports', stats.reports);
-
-      // pending count
-      const pendingEl = document.getElementById('pendingCount');
-      if (pendingEl) pendingEl.textContent = analyses.filter(a => a.riskLevel === 'high' || a.riskLevel === 'medium').length;
-
-      // badge in sidebar
-      const badge = document.getElementById('histBadge');
-      if (badge) badge.textContent = stats.total;
-
-      const pct = v => Math.round((v / Math.max(stats.critical, stats.warning, stats.info, stats.clean, 1)) * 100);
-
-      // Update risk bars
-      ['Critical','Warning','Info','Clean'].forEach((k,i) => {
-        const keyLow = k.toLowerCase();
-        const bar   = document.getElementById('r' + k);
-        const count = document.getElementById('r' + k + 'N');
-        if (bar)   bar.style.width   = pct(stats[keyLow]) + '%';
-        if (count) count.textContent = stats[keyLow];
-      });
-
-      // Recent list
-      const listEl  = document.getElementById('recentList');
-      const emptyEl = document.getElementById('recentEmpty');
-      if (listEl) {
-        if (analyses.length === 0) {
-          if (emptyEl) emptyEl.style.display = 'flex';
-        } else {
-          if (emptyEl) emptyEl.style.display = 'none';
-          const recent = analyses.slice(0, 5);
-          // prepend cards before the empty element
-          recent.forEach(a => {
-            const div = document.createElement('div');
-            div.innerHTML = renderAnalysisCard(a);
-            listEl.insertBefore(div.firstElementChild, emptyEl);
-          });
-        }
+    // 4. Investigation Timeline
+    const tl = document.querySelector('[data-dash-timeline]');
+    const timeline = data.recentTimeline || [];
+    if (tl) {
+      if (!timeline.length) {
+        tl.innerHTML = `<li><span class="tile tile--32">${ICONS.upload}</span><div><strong>No timeline events yet</strong><span>Upload digital evidence to generate an AI-organized investigation timeline.</span></div></li>`;
+      } else {
+        tl.innerHTML = timeline.map((ev) => {
+          const ic = timelineIcon(ev.eventType);
+          const groupTag = ev.aiGroup ? ` &middot; ${esc(ev.aiGroup)}` : '';
+          return `<li><span class="tile tile--32${ic.cls}">${ic.icon}</span><div><strong>${esc(ev.title)}</strong><span>${esc(ev.detail || '')}${groupTag} &middot; ${esc(fmtDate(ev.occurredAt))}</span></div></li>`;
+        }).join('');
       }
-
-      // Activity timeline
-      const timelineEl   = document.getElementById('actTimeline');
-      const actEmptyEl   = document.getElementById('actEmpty');
-      if (timelineEl && analyses.length > 0) {
-        if (actEmptyEl) actEmptyEl.style.display = 'none';
-        timelineEl.innerHTML = analyses.slice(0, 4).map(renderTimelineItem).join('');
-      }
-
-    } catch (err) {
-      console.error('[Dashboard] Failed to load analyses:', err);
     }
-  }
 
-  /* ---------- Animated counter ---------- */
-  function animateCount(elId, target) {
-    const el = document.getElementById(elId);
-    if (!el) return;
-    let start = 0;
-    const step = Math.ceil(target / 20);
-    const timer = setInterval(() => {
-      start = Math.min(start + step, target);
-      el.textContent = start;
-      if (start >= target) clearInterval(timer);
-    }, 40);
-  }
+    // 5. AI Overview & latest report link
+    const aiEl = document.querySelector('[data-ai-overview]');
+    if (aiEl && data.aiOverviewText) aiEl.textContent = data.aiOverviewText;
 
-  /* ---------- Utils ---------- */
-  function escapeHtml(str) {
-    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  }
-  function capitalize(str) {
-    return str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
-  }
+    const reportBtn = document.querySelector('[data-dash-report-btn]');
+    const tlLink = document.querySelector('[data-timeline-link]');
+    if (data.latestAnalysisId) {
+      if (reportBtn) {
+        reportBtn.href = `report.html?id=${encodeURIComponent(data.latestAnalysisId)}`;
+        reportBtn.addEventListener('click', async (e) => {
+          e.preventDefault();
+          try { await TraceVaultAPI.downloadReportPdf(data.latestAnalysisId); }
+          catch (err) { UI.toast(err.message || 'Could not download PDF.', 'error'); }
+        });
+      }
+      if (tlLink) tlLink.href = `report.html?id=${encodeURIComponent(data.latestAnalysisId)}#timeline`;
+    } else if (reportBtn) {
+      reportBtn.href = 'new-verification.html';
+      reportBtn.lastChild.textContent = 'Start New Verification';
+    }
 
-  return { init, openLastReport, scrollToUpload };
-
+    // 6. Evidence Integrity card
+    const intEl = document.querySelector('[data-dash-integrity]');
+    if (intEl) {
+      if (!recent.length) {
+        intEl.innerHTML = '<li><div><strong>No files registered</strong><small>Upload evidence to seal SHA-256 hashes</small></div></li>';
+      } else {
+        intEl.innerHTML = recent.slice(0, 4).map((a) => `
+          <li>
+            <div>
+              <strong>${esc(a.fileName)}</strong>
+              <small>SHA-256 &middot; ${esc(shortHash(a.sha256Hash))}</small>
+            </div>
+            ${integrityBadge(a.integrityStatus)}
+          </li>`).join('');
+      }
+    }
+  } catch (err) {
+    UI.toast(err.message || 'Could not load dashboard overview.', 'error');
+  }
 })();

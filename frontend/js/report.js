@@ -1,26 +1,292 @@
 /* ============================================================
-   TraceVault — Analysis report
+   TraceVault — Live Analysis Report
+   Fetches full forensic detail from /api/analyses/{id}/detail
+   and renders AI summary, findings, email/metadata artifacts,
+   module scores, timeline, chain of custody, and PDF download.
    ============================================================ */
 (async () => {
-  // Show the file that was just uploaded, when there is one.
-  const id = new URLSearchParams(location.search).get('id');
-  if (id) {
-    const a = await TraceVaultAPI.getAnalysis(id);
-    if (a && a.id === id) {
-      document.querySelectorAll('[data-r="name"]').forEach((el) => { el.textContent = a.name; });
-      const hash = document.querySelector('[data-hash]'); if (hash) hash.textContent = a.hash;
-    }
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const svg = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+
+  const ICONS = {
+    alert: svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+    info: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
+    upload: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>'),
+    hash: svg('<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="m16 3-2 18"/>'),
+    doc: svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>'),
+    shield: svg('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'),
+    spark: svg('<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>'),
+    mail: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'),
+  };
+
+  function labelize(s) {
+    if (!s) return '—';
+    return s.toLowerCase().split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   }
 
-  // Findings filter.
+  function fmtDateTime(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function fmtTimeShort(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function initials(name) {
+    return (name || 'TV').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  }
+
+  function riskTheme(score) {
+    if (score >= 75) return { badge: 'badge--red', badgeText: 'HIGH RISK', textCls: 'is-red', barCls: 'is-red', stroke: '#DC2626', bg: '#FEE2E2', label: 'High risk' };
+    if (score >= 50) return { badge: 'badge--yellow', badgeText: 'SUSPICIOUS', textCls: 'is-yellow', barCls: 'is-yellow', stroke: '#CA8A04', bg: '#FEF9C3', label: 'Medium-high risk' };
+    if (score >= 25) return { badge: 'badge--yellow', badgeText: 'REVIEW', textCls: 'is-yellow', barCls: 'is-yellow', stroke: '#CA8A04', bg: '#FEF9C3', label: 'Medium risk' };
+    return { badge: 'badge--green', badgeText: 'LOW RISK', textCls: 'is-green', barCls: '', stroke: '#10B981', bg: '#D1FAE5', label: 'Low risk' };
+  }
+
+  // Resolve target analysis ID (URL param or latest user analysis)
+  let id = new URLSearchParams(location.search).get('id');
+  const emptyCard = document.getElementById('reportEmpty');
+  const contentWrap = document.getElementById('reportContent');
+
+  try {
+    if (!id) {
+      const list = await TraceVaultAPI.getAnalyses();
+      if (!list.length) {
+        if (emptyCard) emptyCard.hidden = false;
+        if (contentWrap) contentWrap.hidden = true;
+        return;
+      }
+      id = list[0].id;
+    }
+
+    const d = await TraceVaultAPI.getAnalysisDetail(id);
+    const score = d.riskScore ?? 0;
+    const theme = riskTheme(score);
+
+    // Header
+    document.querySelectorAll('[data-r="name"]').forEach((el) => { el.textContent = d.fileName; });
+    const verdictBadge = document.querySelector('[data-r="verdict-badge"]');
+    if (verdictBadge) {
+      verdictBadge.className = `badge ${theme.badge}`;
+      verdictBadge.textContent = theme.badgeText;
+    }
+    const rptCode = d.report ? d.report.reportCode : 'PENDING';
+    const metaEl = document.querySelector('[data-r="meta"]');
+    if (metaEl) {
+      metaEl.textContent = `Report ${rptCode} · Case ${d.caseNumber} · Analyzed ${fmtDateTime(d.completedAt || d.startedAt)} · Analyst: ${d.analystName}`;
+    }
+    const engineEl = document.querySelector('[data-r="engine-label"]');
+    if (engineEl && d.aiSummary) {
+      engineEl.textContent = d.aiSummary.flowId.startsWith('gemini:')
+        ? `Generated by TraceVault (${d.aiSummary.flowId})`
+        : 'Generated by TraceVault Forensic AI';
+    }
+    const chipsEl = document.querySelector('[data-r="module-chips"]');
+    if (chipsEl) {
+      const chips = [];
+      if (d.email) chips.push(`<span class="chip">${ICONS.mail}Email Forensics</span>`);
+      chips.push(`<span class="chip">${ICONS.doc}File Forensics</span>`);
+      chips.push(`<span class="chip">${ICONS.shield}Malware Triage</span>`);
+      chips.push(`<span class="chip">${ICONS.spark}AI Summary</span>`);
+      chipsEl.innerHTML = chips.join('');
+    }
+
+    // 4 Metric cards
+    const riskScoreEl = document.querySelector('[data-m="risk-score"]');
+    if (riskScoreEl) riskScoreEl.innerHTML = `${score} <em>/ 100</em>`;
+    const riskLblEl = document.querySelector('[data-m="risk-label"]');
+    if (riskLblEl) { riskLblEl.className = theme.textCls; riskLblEl.textContent = theme.label; }
+
+    const intact = d.integrityStatus === 'VERIFIED_INTACT';
+    const intEl = document.querySelector('[data-m="integrity"]');
+    const intSub = document.querySelector('[data-m="integrity-sub"]');
+    if (intEl) intEl.textContent = intact ? 'Verified' : labelize(d.integrityStatus);
+    if (intSub) {
+      intSub.className = intact ? 'is-green' : 'is-red';
+      intSub.textContent = intact ? 'SHA-256 matches the stored original' : 'Hash mismatch detected — verify custody';
+    }
+
+    const findings = d.findings || [];
+    const hi = findings.filter((f) => f.severity === 'HIGH').length;
+    const med = findings.filter((f) => f.severity === 'MEDIUM').length;
+    const lo = findings.filter((f) => f.severity === 'LOW').length;
+    const fcEl = document.querySelector('[data-m="findings-count"]');
+    const fbEl = document.querySelector('[data-m="findings-breakdown"]');
+    if (fcEl) fcEl.textContent = findings.length;
+    if (fbEl) fbEl.textContent = `${hi} high · ${med} medium · ${lo} low`;
+
+    const confEl = document.querySelector('[data-m="confidence"]');
+    const chkEl = document.querySelector('[data-m="checks-sub"]');
+    if (confEl) confEl.textContent = d.aiSummary ? `${d.aiSummary.confidencePct}%` : '—';
+    if (chkEl) chkEl.textContent = `Based on ${d.checksCount || 0} evidence checks`;
+
+    // AI Summary
+    const aiTextEl = document.querySelector('[data-ai="text"]');
+    const aiRisksEl = document.querySelector('[data-ai="risks"]');
+    if (aiTextEl) aiTextEl.textContent = d.aiSummary ? d.aiSummary.summaryText : 'No AI summary available yet.';
+    if (aiRisksEl) {
+      const risks = (d.aiSummary && d.aiSummary.keyRisks) || [];
+      aiRisksEl.innerHTML = risks.map((r, idx) => {
+        const cls = score >= 50 && idx === 0 ? 'badge--red' : (score >= 25 ? 'badge--yellow' : 'badge--green');
+        return `<span class="badge ${cls}">${ICONS.alert}${esc(r)}</span>`;
+      }).join('');
+    }
+
+    // Findings
+    const pill = document.querySelector('[data-findings-pill]');
+    if (pill) pill.textContent = findings.length;
+    const fList = document.querySelector('[data-findings-list]');
+    if (fList) {
+      if (!findings.length) {
+        fList.innerHTML = '<li data-sev="low"><span class="badge badge--green">CLEAN</span><div><strong>No suspicious indicators detected</strong><small>All automated integrity, metadata, and triage checks completed cleanly.</small></div><span class="chip">Forensic Engine</span></li>';
+      } else {
+        fList.innerHTML = findings.map((f) => {
+          const sev = (f.severity || 'LOW').toLowerCase();
+          const bCls = sev === 'high' ? 'badge--red' : (sev === 'medium' ? 'badge--yellow' : 'badge--green');
+          return `<li data-sev="${sev}">
+            <span class="badge ${bCls}">${esc(f.severity)}</span>
+            <div>
+              <strong>${esc(f.title)}</strong>
+              <small>${esc(f.description)}${f.evidenceRef ? ` <code style="font-size:11px;opacity:.8">[${esc(f.evidenceRef)}]</code>` : ''}</small>
+            </div>
+            <span class="chip">${esc(labelize(f.module))}</span>
+          </li>`;
+        }).join('');
+      }
+    }
+
+    // Email Forensics (only for EML)
+    const emailSec = document.getElementById('emailSection');
+    if (d.email && emailSec) {
+      emailSec.hidden = false;
+      const em = d.email;
+      const authBadge = (val) => {
+        const cls = val === 'PASS' ? 'badge--green' : (val === 'FAIL' ? 'badge--red' : 'badge--yellow');
+        return `<span class="badge ${cls}">${esc(val)}</span>`;
+      };
+      const hdrDl = document.querySelector('[data-email-headers]');
+      if (hdrDl) {
+        hdrDl.innerHTML = `
+          <dt>From</dt><dd>${esc(em.fromDisplayName ? `${em.fromDisplayName} <${em.fromAddress || ''}>` : (em.fromAddress || '—'))}</dd>
+          <dt>Reply-To</dt><dd>${esc(em.replyTo || 'Same as From / Not set')}</dd>
+          <dt>Subject</dt><dd>${esc(em.subject || '—')}</dd>
+          <dt>Sent</dt><dd>${esc(fmtDateTime(em.sentAt))}</dd>
+          <dt>SPF / DKIM / DMARC</dt><dd style="display:flex;gap:6px;flex-wrap:wrap">${authBadge('SPF: ' + em.spfResult)} ${authBadge('DKIM: ' + em.dkimResult)} ${authBadge('DMARC: ' + em.dmarcResult)}</dd>
+          <dt>Received Hops</dt><dd>${(em.receivedHops || []).length} hop(s)</dd>`;
+      }
+      const linksUl = document.querySelector('[data-email-links]');
+      if (linksUl) {
+        const links = em.links || [];
+        linksUl.innerHTML = links.length ? links.map((l) => {
+          const bCls = l.verdict === 'MALICIOUS' ? 'badge--red' : (l.verdict === 'SUSPICIOUS' ? 'badge--yellow' : 'badge--green');
+          return `<li><span class="badge ${bCls}">${esc(l.verdict)}</span><div><strong>${esc(l.resolvedDomain || 'URL')}</strong><small style="word-break:break-all">${esc(l.url)}</small></div></li>`;
+        }).join('') : '<li><span class="badge badge--green">NONE</span><div><strong>No embedded URLs found</strong><small>Email body did not contain HTTP/HTTPS links.</small></div></li>';
+      }
+    }
+
+    // Metadata Fields
+    const metaFields = d.metadataFields || [];
+    const mCount = document.querySelector('[data-meta-count]');
+    if (mCount) mCount.textContent = metaFields.length;
+    const mList = document.querySelector('[data-meta-list]');
+    if (mList) {
+      mList.innerHTML = metaFields.length
+        ? metaFields.map((m) => `<dt>${esc(m.key)}</dt><dd>${esc(m.value || '—')}${m.anomaly ? ' <span class="badge badge--yellow" style="margin-left:6px">ANOMALY</span>' : ''}</dd>`).join('')
+        : '<dt>Status</dt><dd>No structured metadata fields extracted.</dd>';
+    }
+
+    // Timeline
+    const tlList = document.querySelector('[data-timeline-list]');
+    const timeline = d.timeline || [];
+    if (tlList) {
+      const iconFor = (t) => {
+        if (t === 'UPLOAD') return { cls: '', ic: ICONS.upload };
+        if (t === 'HASH') return { cls: '', ic: ICONS.hash };
+        if (t === 'METADATA') return { cls: ' tile--yellow', ic: ICONS.doc };
+        if (t === 'TRIAGE') return { cls: ' tile--yellow', ic: ICONS.shield };
+        return { cls: '', ic: ICONS.spark };
+      };
+      tlList.innerHTML = timeline.length ? timeline.map((ev) => {
+        const o = iconFor(ev.eventType);
+        const grp = ev.aiGroup ? ` <span class="chip" style="margin-left:6px;font-size:11px">${esc(ev.aiGroup)}</span>` : '';
+        return `<li><span class="tile tile--32${o.cls}">${o.ic}</span><div><strong>${esc(ev.title)}${grp}</strong><small>${esc(ev.detail || '')}</small></div><time>${esc(fmtTimeShort(ev.occurredAt))}</time></li>`;
+      }).join('') : '<li><span class="tile tile--32">' + ICONS.info + '</span><div><strong>No timeline events recorded</strong><small>Run re-analysis to generate timeline entries.</small></div></li>';
+    }
+
+    // Risk Donut & Module Bars
+    const arc = document.querySelector('[data-donut-arc]');
+    const bg = document.querySelector('[data-donut-bg]');
+    const valEl = document.querySelector('[data-donut-val]');
+    if (valEl) valEl.textContent = score;
+    if (bg) bg.setAttribute('stroke', theme.bg);
+    if (arc) {
+      arc.setAttribute('stroke', theme.stroke);
+      const circ = 276.46;
+      arc.setAttribute('stroke-dasharray', `${Math.round((score / 100) * circ)} ${Math.round(circ)}`);
+    }
+    const barsEl = document.querySelector('[data-module-bars]');
+    if (barsEl) {
+      barsEl.innerHTML = (d.moduleScores || []).map((ms) => {
+        const cls = ms.score >= 70 ? 'is-red' : (ms.score >= 30 ? 'is-yellow' : '');
+        return `<li><div><span>${esc(labelize(ms.module))}</span><b>${ms.score}</b></div><div class="progress"><span class="${cls}" style="width:${ms.score}%"></span></div></li>`;
+      }).join('');
+    }
+
+    // Evidence Details & SHA-256
+    const evDl = document.querySelector('[data-evidence-dl]');
+    if (evDl) {
+      evDl.innerHTML = `
+        <dt>File name</dt><dd>${esc(d.fileName)}</dd>
+        <dt>Format</dt><dd>${esc(d.formatVersion || d.format)}</dd>
+        <dt>File size</dt><dd>${esc(TraceVaultAPI.formatSize(d.fileSizeBytes))}</dd>
+        <dt>Case</dt><dd>${esc(d.caseNumber)}</dd>
+        <dt>Uploaded</dt><dd>${esc(fmtDateTime(d.uploadedAt))}</dd>
+        <dt>Analyzed</dt><dd>${esc(fmtDateTime(d.completedAt || d.startedAt))}</dd>`;
+    }
+    const hashEl = document.querySelector('[data-hash]');
+    if (hashEl) hashEl.textContent = d.sha256Hash || '—';
+    const hashBadge = document.querySelector('[data-hash-badge]');
+    if (hashBadge) {
+      hashBadge.className = `badge ${intact ? 'badge--green' : 'badge--red'}`;
+      hashBadge.textContent = intact ? 'MATCHES ORIGINAL' : 'MISMATCH DETECTED';
+    }
+
+    // Chain of Custody
+    const custodyEl = document.querySelector('[data-custody-list]');
+    if (custodyEl) {
+      const custody = d.custody || [];
+      custodyEl.innerHTML = custody.length ? custody.map((c) => {
+        const dark = c.actorType !== 'USER';
+        const av = c.actorType === 'AI' ? 'AI' : (c.actorType === 'SYSTEM' ? 'TV' : initials(c.actorName));
+        return `<li><span class="avatar${dark ? ' avatar--dark' : ''}">${esc(av)}</span><div><strong>${esc(c.actorName)}</strong><small>${esc(c.action)}</small></div><time>${esc(fmtTimeShort(c.occurredAt))}</time></li>`;
+      }).join('') : '<li><span class="avatar avatar--dark">TV</span><div><strong>TraceVault System</strong><small>Evidence hash sealed on upload</small></div></li>';
+    }
+
+    // Limitations
+    const limEl = document.querySelector('[data-limitations-list]');
+    if (limEl) {
+      const limits = (d.report && d.report.limitations && d.report.limitations.length)
+        ? d.report.limitations
+        : ['Findings are automated indicators, not proof. A qualified examiner should review them before formal use.'];
+      limEl.innerHTML = limits.map((l) => `<li>${ICONS.info}${esc(l)}</li>`).join('');
+    }
+  } catch (err) {
+    UI.toast(err.message || 'Could not load analysis report.', 'error');
+  }
+
+  // Findings severity filter
   const seg = document.querySelector('[data-seg]');
   seg && seg.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     seg.querySelectorAll('button').forEach((x) => x.classList.toggle('is-active', x === b));
-    document.querySelectorAll('.findings li').forEach((li) => { li.hidden = b.dataset.sev !== 'all' && li.dataset.sev !== b.dataset.sev; });
+    document.querySelectorAll('[data-findings-list] li').forEach((li) => {
+      li.hidden = b.dataset.sev !== 'all' && li.dataset.sev !== b.dataset.sev;
+    });
   });
 
-  // Copy hash.
+  // Copy SHA-256 hash
   const copy = document.querySelector('[data-copy-hash]');
   copy && copy.addEventListener('click', async () => {
     const text = document.querySelector('[data-hash]').textContent.trim();
@@ -28,10 +294,26 @@
     catch { UI.toast('Copy is not available in this browser.', 'error'); }
   });
 
-  // Download and re-analyze.
-  document.querySelector('[data-download]').addEventListener('click', () => {
-    if (!TraceVaultAPI.MOCK_MODE) { window.location.href = TraceVaultAPI.reportUrl(id || 'latest'); return; }
-    window.print();
+  // Download PDF report
+  const dlBtn = document.querySelector('[data-download]');
+  dlBtn && dlBtn.addEventListener('click', async () => {
+    if (!id) { UI.toast('No report selected.', 'error'); return; }
+    try { await TraceVaultAPI.downloadReportPdf(id); }
+    catch (err) { UI.toast(err.message || 'Could not download PDF.', 'error'); }
   });
-  document.querySelector('[data-reanalyze]').addEventListener('click', () => UI.toast('Re-analysis queued. You will get a notification when it finishes.'));
+
+  // Re-analyze evidence
+  const reBtn = document.querySelector('[data-reanalyze]');
+  reBtn && reBtn.addEventListener('click', async () => {
+    if (!id) return;
+    reBtn.disabled = true;
+    UI.toast('Running forensic re-analysis…');
+    try {
+      const fresh = await TraceVaultAPI.reanalyze(id);
+      window.location.href = `report.html?id=${encodeURIComponent(fresh.id)}`;
+    } catch (err) {
+      reBtn.disabled = false;
+      UI.toast(err.message || 'Re-analysis failed.', 'error');
+    }
+  });
 })();

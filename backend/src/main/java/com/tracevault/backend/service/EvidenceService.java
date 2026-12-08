@@ -56,7 +56,8 @@ public class EvidenceService {
         String extension = safeFileName.contains(".")
                 ? safeFileName.substring(safeFileName.lastIndexOf('.') + 1).toUpperCase()
                 : "";
-        if (!extension.equals(format.name())) {
+        String normalizedExtension = "JPEG".equals(extension) ? "JPG" : extension;
+        if (!normalizedExtension.equals(format.name())) {
             throw new IllegalArgumentException("Uploaded file extension does not match the selected format.");
         }
 

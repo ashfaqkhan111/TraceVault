@@ -22,10 +22,17 @@
 
   // Contact form.
   const form = document.getElementById('contactForm');
-  if (form) form.addEventListener('submit', (e) => {
+  if (form) form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const set = (id, msg) => { const f = document.getElementById(id); f.classList.toggle('has-error', !!msg); const er = f.querySelector('.field__error'); if (er) er.textContent = msg || ''; };
     const name = form.elements.name.value.trim(); const email = form.elements.email.value.trim(); const msg = form.elements.message.value.trim();
+    const topicLabel = form.elements.topic ? form.elements.topic.value : 'OTHER';
+    const topicMap = {
+      'Technical support': 'TECHNICAL_SUPPORT',
+      'Account and billing': 'ACCOUNT',
+      'Evidence handling': 'TECHNICAL_SUPPORT',
+      'General inquiry': 'OTHER',
+    };
     let ok = true;
     set('fName', name ? '' : 'Enter your name.'); if (!name) ok = false;
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); set('fEmail', emailOk ? '' : 'Enter a valid email address.'); if (!emailOk) ok = false;
@@ -33,8 +40,22 @@
     if (!form.elements.agree.checked) { ok = false; document.getElementById('fAgree').style.color = 'var(--tv-red-600)'; }
     else document.getElementById('fAgree').style.color = '';
     if (!ok) return;
-    const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Message sent';
-    form.reset();
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      if (window.TraceVaultAPI && TraceVaultAPI.submitContactMessage) {
+        await TraceVaultAPI.submitContactMessage({
+          fullName: name,
+          email,
+          topic: topicMap[topicLabel] || 'OTHER',
+          message: msg,
+          consent: true,
+        });
+      }
+      btn.textContent = 'Message sent';
+      form.reset();
+    } catch {
+      btn.textContent = 'Could not send — try again';
+    }
     setTimeout(() => { btn.disabled = false; btn.textContent = 'Send Message'; }, 3000);
   });
 

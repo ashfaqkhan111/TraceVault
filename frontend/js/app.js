@@ -21,9 +21,17 @@
     if (user.photo) { const img = document.createElement('img'); img.src = user.photo; img.alt = ''; el.textContent = ''; el.appendChild(img); }
   });
 
-  // Unread dot on the bell.
-  const unread = TraceVaultAPI.store.get('tv_unread', 3);
-  document.querySelectorAll('[data-unread-dot]').forEach((d) => { d.hidden = !unread; });
+  // Unread dot on the bell (sync with backend).
+  const setUnreadDot = (count) => {
+    TraceVaultAPI.store.set('tv_unread', count);
+    document.querySelectorAll('[data-unread-dot]').forEach((d) => { d.hidden = !count; });
+  };
+  setUnreadDot(TraceVaultAPI.store.get('tv_unread', 0));
+  if (!TraceVaultAPI.MOCK_MODE) {
+    TraceVaultAPI.getUnreadNotificationCount()
+      .then((res) => setUnreadDot(res && typeof res.unreadCount === 'number' ? res.unreadCount : 0))
+      .catch(() => {});
+  }
 
   // Mobile sidebar.
   const sidebar = document.getElementById('sidebar');
