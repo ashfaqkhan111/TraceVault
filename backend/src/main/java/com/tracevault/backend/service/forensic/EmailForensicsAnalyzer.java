@@ -114,7 +114,7 @@ public class EmailForensicsAnalyzer {
             subject = truncate(msg.getSubject(), 998);
             Date sentDate = msg.getSentDate();
             if (sentDate != null) {
-                sentAt = sentDate.toInstant().atOffset(ZoneOffset.UTC);
+                sentAt = sentDate.toInstant().atOffset(ZoneOffset.ofHours(9));
             }
 
             String[] messageIds = msg.getHeader("Message-ID");

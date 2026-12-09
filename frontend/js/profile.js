@@ -9,8 +9,8 @@
   const initials = () => window.TV_USER_INITIALS || '?';
   let pendingPhoto = null;
 
-  const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
-  const fmtDt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  const fmtDate = (iso) => TraceVaultAPI.formatDateOnly(iso);
+  const fmtDt = (iso) => TraceVaultAPI.formatDateTime(iso);
 
   function paintProfileFields(u) {
     document.querySelectorAll('[data-user-id]').forEach((el) => { el.textContent = u.id || '—'; });

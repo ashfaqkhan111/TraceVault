@@ -21,12 +21,7 @@
   let tab = 'all';
 
   function dayBucket(iso) {
-    const d = new Date(iso);
-    const today = new Date();
-    const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return 'Today';
-    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-    return 'Earlier';
+    return TraceVaultAPI.dayBucket(iso);
   }
 
   function relTime(iso) {
@@ -36,7 +31,7 @@
     if (diffMin < 60) return `${diffMin} min ago`;
     const h = Math.floor(diffMin / 60);
     if (h < 24) return `${h} hr ago`;
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return TraceVaultAPI.formatDateOnly(iso);
   }
 
   function targetHref(n) {

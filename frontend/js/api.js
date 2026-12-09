@@ -86,15 +86,93 @@ const TraceVaultAPI = (() => {
     return `${(bytes / 1048576).toFixed(1)} MB`;
   }
 
+  const TIMEZONE = (typeof window.TRACEVAULT_TIMEZONE === 'string' && window.TRACEVAULT_TIMEZONE.trim())
+    ? window.TRACEVAULT_TIMEZONE.trim()
+    : 'Asia/Tokyo';
+  const TIMEZONE_LABEL = TIMEZONE === 'Asia/Tokyo' ? 'JST' : TIMEZONE;
+
+  function dateKey(input) {
+    const d = input instanceof Date ? input : new Date(input);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  }
+
+  function dayBucket(iso) {
+    if (!iso) return 'Earlier';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Earlier';
+    const now = Date.now();
+    const targetKey = dateKey(d);
+    if (targetKey === dateKey(new Date(now))) return 'Today';
+    if (targetKey === dateKey(new Date(now - 86400000))) return 'Yesterday';
+    return 'Earlier';
+  }
+
+  function formatDateOnly(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-US', {
+      timeZone: TIMEZONE,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return `${d.toLocaleString('en-US', {
+      timeZone: TIMEZONE,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })} ${TIMEZONE_LABEL}`;
+  }
+
+  function formatTimeShort(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.toLocaleString('en-US', {
+      timeZone: TIMEZONE,
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })} ${TIMEZONE_LABEL}`;
+  }
+
   function formatDate(iso) {
     if (!iso) return '';
     const d = new Date(iso);
-    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-    const today = new Date();
-    const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return `Today, ${time}`;
-    if (d.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`;
-    return `${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`;
+    if (Number.isNaN(d.getTime())) return '';
+    const time = d.toLocaleTimeString('en-US', {
+      timeZone: TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    const bucket = dayBucket(d);
+    if (bucket === 'Today') return `Today, ${time} ${TIMEZONE_LABEL}`;
+    if (bucket === 'Yesterday') return `Yesterday, ${time} ${TIMEZONE_LABEL}`;
+    const day = d.toLocaleDateString('en-US', {
+      timeZone: TIMEZONE,
+      month: 'short',
+      day: 'numeric',
+    });
+    return `${day}, ${time} ${TIMEZONE_LABEL}`;
   }
 
   function toUser(dto) {
@@ -139,8 +217,14 @@ const TraceVaultAPI = (() => {
 
   return {
     BASE_URL,
+    TIMEZONE,
     store,
     formatSize,
+    dayBucket,
+    formatDate,
+    formatDateOnly,
+    formatDateTime,
+    formatTimeShort,
 
     getUser() { return currentUser; },
 

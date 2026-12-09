@@ -25,13 +25,11 @@
   }
 
   function fmtDateTime(iso) {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return TraceVaultAPI.formatDateTime(iso);
   }
 
   function fmtTimeShort(iso) {
-    if (!iso) return '';
-    return new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return TraceVaultAPI.formatTimeShort(iso);
   }
 
   function initials(name) {

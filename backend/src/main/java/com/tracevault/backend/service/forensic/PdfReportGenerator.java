@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,8 @@ public class PdfReportGenerator {
     private static final float TOP_Y = PAGE_HEIGHT - 48f;
     private static final float BOTTOM_Y = 54f;
 
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'");
+    private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'JST'");
 
     public byte[] generatePdfBytes(AnalysisDetailDTO detail) {
         PdfWriter doc = new PdfWriter();
@@ -198,7 +200,7 @@ public class PdfReportGenerator {
     }
 
     private static String formatTime(OffsetDateTime dt) {
-        return dt == null ? "N/A" : DATE_FMT.format(dt.withOffsetSameInstant(java.time.ZoneOffset.UTC));
+        return dt == null ? "N/A" : DATE_FMT.format(dt.atZoneSameInstant(JST_ZONE));
     }
 
     private static String formatBytes(long bytes) {

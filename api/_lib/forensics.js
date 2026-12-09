@@ -70,6 +70,22 @@ function shannonEntropy(buf) {
   return ent;
 }
 
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000; // Asia/Tokyo (JST, UTC+9, no DST)
+
+function toJstIso(input) {
+  if (!input) return null;
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + JST_OFFSET_MS).toISOString().replace('Z', '+09:00');
+}
+
+function formatJst(input) {
+  if (!input) return 'N/A';
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return 'N/A';
+  return `${new Date(d.getTime() + JST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ')} JST`;
+}
+
 function parsePdfDate(raw) {
   if (!raw) return null;
   const m = /D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?/.exec(raw);
@@ -166,7 +182,7 @@ function parseEml(text) {
   const returnPath = (headers['return-path'] || '').replace(/^<|>$/g, '').trim() || null;
   const subject = headers.subject ? headers.subject.slice(0, 998) : null;
   const sentDate = headers.date ? new Date(headers.date) : null;
-  const sentAt = sentDate && !Number.isNaN(sentDate.getTime()) ? sentDate.toISOString() : null;
+  const sentAt = sentDate && !Number.isNaN(sentDate.getTime()) ? toJstIso(sentDate) : null;
 
   const authText = authLines.join('\n').toLowerCase();
   const spfResult = authText.includes('spf=fail') || authText.includes('received-spf: fail') ? 'FAIL'
@@ -475,8 +491,8 @@ async function analyzeBuffer(buffer, fileName) {
         findings.push({ severity: 'HIGH', title: 'Post-creation modification detected', description: `PDF modification date is ${days} day(s) later than creation date.`, module: 'FILE_FORENSICS', evidenceRef: `CreationDate=${cDateRaw}; ModDate=${mDateRaw}` });
       }
     }
-    if (cDateRaw) metadata.push({ key: 'Created (metadata)', value: cDt ? cDt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : cDateRaw, anomaly: dateAnom });
-    if (mDateRaw) metadata.push({ key: 'Modified (metadata)', value: mDt ? mDt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : mDateRaw, anomaly: dateAnom });
+    if (cDateRaw) metadata.push({ key: 'Created (metadata)', value: cDt ? formatJst(cDt) : cDateRaw, anomaly: dateAnom });
+    if (mDateRaw) metadata.push({ key: 'Modified (metadata)', value: mDt ? formatJst(mDt) : mDateRaw, anomaly: dateAnom });
 
     const eofCount = (latin.match(/%%EOF/g) || []).length;
     metadata.push({ key: 'PDF Revision Markers (%%EOF)', value: String(eofCount), anomaly: eofCount > 1 });
@@ -711,7 +727,7 @@ function generatePdfBuffer(detail) {
     cur += `${col} BT /${font} ${f2(sz)} Tf ${f2(x)} ${f2(yp)} Td (${escPdf(txt)}) Tj ET\n`;
   };
   const lbl = (s) => (s ? String(s).toLowerCase().split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : 'N/A');
-  const fmtDt = (iso) => (iso ? new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'N/A');
+  const fmtDt = (iso) => formatJst(iso);
   const fmtSize = (b) => (b < 1024 ? `${b} B` : (b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(2)} MB`));
 
   const section = (title) => {
@@ -817,6 +833,7 @@ function generatePdfBuffer(detail) {
     kv('From', `${em.fromDisplayName ? em.fromDisplayName + ' ' : ''}<${em.fromAddress || 'N/A'}>`);
     if (em.replyTo) kv('Reply-To', em.replyTo);
     kv('Subject', em.subject || 'N/A');
+    if (em.sentAt) kv('Sent Timestamp', fmtDt(em.sentAt));
     kv('Authentication', `SPF: ${em.spfResult} | DKIM: ${em.dkimResult} | DMARC: ${em.dmarcResult}`);
     for (const l of em.links || []) bullet(`[${l.verdict}] ${l.resolvedDomain} - ${l.url}`);
   }

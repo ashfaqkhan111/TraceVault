@@ -11,6 +11,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -654,9 +655,11 @@ public class FileMetadataAnalyzer {
         }
     }
 
+    private static final ZoneId JST_ZONE = ZoneId.of("Asia/Tokyo");
+
     private static String formatInstant(Instant instant) {
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'")
-                .withZone(ZoneOffset.UTC)
+        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'JST'")
+                .withZone(JST_ZONE)
                 .format(instant);
     }
 

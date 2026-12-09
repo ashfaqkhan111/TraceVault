@@ -6,7 +6,18 @@ const forensics = require('./_lib/forensics');
 
 const MAX_VERCEL_UPLOAD_BYTES = 4 * 1024 * 1024; // Safe under Vercel's 4.5 MB serverless payload limit
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000; // Asia/Tokyo (JST, UTC+9, no DST)
 let schemaChecked = false;
+
+function toJstIso(input = Date.now()) {
+  const ms = input instanceof Date ? input.getTime() : (typeof input === 'number' ? input : new Date(input).getTime());
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms + JST_OFFSET_MS).toISOString().replace('Z', '+09:00');
+}
+
+function jstYear() {
+  return new Date(Date.now() + JST_OFFSET_MS).getUTCFullYear();
+}
 
 function httpError(statusCode, message) {
   const err = new Error(message);
@@ -22,7 +33,9 @@ function sendJson(res, status, data) {
     res.end();
     return;
   }
-  res.end(JSON.stringify(data));
+  res.end(JSON.stringify(data, function (key, value) {
+    return this && this[key] instanceof Date ? toJstIso(this[key]) : value;
+  }));
 }
 
 async function readJsonBody(req) {
@@ -99,12 +112,12 @@ function getClientIp(req) {
 
 function generateAccountCode() {
   const n = crypto.randomInt(0, 1_000_000);
-  return `TV-${new Date().getFullYear()}-${String(n).padStart(6, '0')}`;
+  return `TV-${jstYear()}-${String(n).padStart(6, '0')}`;
 }
 
 function generateReportCode() {
   const n = crypto.randomInt(0, 10_000);
-  return `RPT-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`;
+  return `RPT-${jstYear()}-${String(n).padStart(4, '0')}`;
 }
 
 function mapAnalysisSummary(row) {
@@ -331,7 +344,7 @@ async function handler(req, res) {
         const userId = crypto.randomUUID();
         const accountCode = generateAccountCode();
         const passwordHash = auth.hashPassword(password);
-        const now = new Date().toISOString();
+        const now = toJstIso();
 
         const inserted = await client.query(
           `INSERT INTO users (user_id, account_code, full_name, email, password_hash, auth_provider, account_status, terms_accepted_at, created_at)
@@ -366,7 +379,7 @@ async function handler(req, res) {
         throw httpError(401, 'Invalid email or password.');
       }
 
-      const now = new Date().toISOString();
+      const now = toJstIso();
       const sessionId = crypto.randomUUID();
       const user = rows[0];
 
@@ -395,7 +408,7 @@ async function handler(req, res) {
       try {
         const { sessionId } = await auth.requireAuth(req);
         if (sessionId) {
-          await db.query('UPDATE sign_in_session SET signed_out_at = $1 WHERE session_id = $2', [new Date().toISOString(), sessionId]);
+          await db.query('UPDATE sign_in_session SET signed_out_at = $1 WHERE session_id = $2', [toJstIso(), sessionId]);
         }
       } catch { /* already signed out */ }
       auth.clearSessionCookie(req, res);
@@ -411,7 +424,7 @@ async function handler(req, res) {
       if (rows.length) {
         const rawToken = crypto.randomBytes(32).toString('base64url');
         const tokenHash = crypto.createHash('sha256').update(rawToken, 'utf8').digest('base64');
-        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        const expiresAt = toJstIso(Date.now() + 15 * 60 * 1000);
         await db.query(
           `INSERT INTO password_reset_token (token_id, user_id, token_hash, expires_at)
            VALUES ($1, $2, $3, $4)`,
@@ -441,7 +454,7 @@ async function handler(req, res) {
         if (new Date(rec.expires_at).getTime() < Date.now()) throw httpError(400, 'Token has expired.');
 
         await client.query('UPDATE users SET password_hash = $1 WHERE user_id = $2', [auth.hashPassword(password), rec.user_id]);
-        await client.query('UPDATE password_reset_token SET used_at = $1 WHERE token_id = $2', [new Date().toISOString(), rec.token_id]);
+        await client.query('UPDATE password_reset_token SET used_at = $1 WHERE token_id = $2', [toJstIso(), rec.token_id]);
       });
       sendJson(res, 200, { message: 'Password updated.' });
       return;
@@ -460,7 +473,7 @@ async function handler(req, res) {
       const allowedTopics = new Set(['TECHNICAL_SUPPORT', 'ACCOUNT', 'BILLING', 'FEEDBACK', 'OTHER']);
       const safeTopic = allowedTopics.has(topic) ? topic : 'OTHER';
       const id = crypto.randomUUID();
-      const now = new Date().toISOString();
+      const now = toJstIso();
       await db.query(
         `INSERT INTO contact_message (message_id, user_id, full_name, email, topic, message, consent, created_at, status)
          VALUES ($1, NULL, $2, $3, $4, $5, true, $6, 'OPEN')`,
@@ -501,7 +514,7 @@ async function handler(req, res) {
         await client.query(
           `INSERT INTO notification (notification_id, user_id, title, category, body, action_label, target_type, target_id, is_read, created_at)
            VALUES ($1, $2, 'Password changed successfully', 'SECURITY', $3, 'Account Settings', 'ACCOUNT', $2, false, $4)`,
-          [crypto.randomUUID(), user.user_id, "Your TraceVault account password was updated. If this wasn't you, reset it immediately.", new Date().toISOString()]
+          [crypto.randomUUID(), user.user_id, "Your TraceVault account password was updated. If this wasn't you, reset it immediately.", toJstIso()]
         );
       });
       sendJson(res, 200, { message: 'Password changed.' });
@@ -550,7 +563,7 @@ async function handler(req, res) {
 
     if (method === 'DELETE' && path === '/account') {
       const { user } = await auth.requireAuth(req);
-      await db.query("UPDATE users SET account_status = 'INACTIVE', delete_at = $1 WHERE user_id = $2", [new Date().toISOString(), user.user_id]);
+      await db.query("UPDATE users SET account_status = 'INACTIVE', delete_at = $1 WHERE user_id = $2", [toJstIso(), user.user_id]);
       auth.clearSessionCookie(req, res);
       sendJson(res, 204, null);
       return;
@@ -640,7 +653,7 @@ async function handler(req, res) {
         let caseRes = await client.query('SELECT case_id FROM investigation_case WHERE case_number = $1', [caseNumber]);
         let caseId;
         const tNow = Date.now();
-        const iso = (deltaMs = 0) => new Date(tNow + deltaMs).toISOString();
+        const iso = (deltaMs = 0) => toJstIso(tNow + deltaMs);
 
         if (!caseRes.rows.length) {
           caseId = crypto.randomUUID();
@@ -862,7 +875,7 @@ async function handler(req, res) {
 
       const fresh = await db.withTransaction(async (client) => {
         const analysisId = crypto.randomUUID();
-        const now = new Date().toISOString();
+        const now = toJstIso();
         const reportCode = generateReportCode();
 
         await client.query(

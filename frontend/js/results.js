@@ -24,11 +24,7 @@ const TraceVaultResults = (() => {
   }
   function capitalize(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1) : ''; }
   function formatDate(iso) {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleString(undefined, {
-      year:'numeric', month:'short', day:'numeric',
-      hour:'2-digit', minute:'2-digit',
-    });
+    return TraceVaultAPI.formatDateTime(iso);
   }
 
   /* ---------- File icon ---------- */
