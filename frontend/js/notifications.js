@@ -125,11 +125,11 @@
 
   try {
     list.innerHTML = '<p class="empty-state">Loading notifications…</p>';
+    await window.TV_AUTH_READY;
     const res = await TraceVaultAPI.getNotifications();
     allItems = (res && res.items) || [];
     render();
   } catch (err) {
-    list.innerHTML = '<p class="empty-state">Could not load notifications.</p>';
-    UI.toast(err.message || 'Could not load notifications.', 'error');
+    list.innerHTML = `<p class="empty-state">${esc(err.message || 'Could not load notifications.')}</p>`;
   }
 })();
