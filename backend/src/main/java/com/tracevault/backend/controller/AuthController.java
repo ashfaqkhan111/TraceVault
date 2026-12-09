@@ -141,7 +141,8 @@ public class AuthController {
                 user.getFullName(),
                 user.getEmail(),
                 user.getAccountStatus(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                user.getLastSignInAt()
         );
 
         return ResponseEntity.ok(response);
