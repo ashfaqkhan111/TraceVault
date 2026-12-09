@@ -99,6 +99,10 @@
     if (riskScoreEl) riskScoreEl.innerHTML = `${score} <em>/ 100</em>`;
     const riskLblEl = document.querySelector('[data-m="risk-label"]');
     if (riskLblEl) { riskLblEl.className = theme.textCls; riskLblEl.textContent = theme.label; }
+    const riskTile = document.querySelector('[data-m="risk-tile"]');
+    if (riskTile) {
+      riskTile.className = `tile${score >= 75 ? ' tile--red' : (score >= 25 ? ' tile--yellow' : '')}`;
+    }
 
     const intact = d.integrityStatus === 'VERIFIED_INTACT';
     const intEl = document.querySelector('[data-m="integrity"]');
