@@ -1,20 +1,24 @@
 /* ============================================================
-   TraceVault — Profile (photo, edit details, log out)
+   TraceVault — Profile (backed by live DB user via /api/auth/me)
    ============================================================ */
-(() => {
-  const user = () => TraceVaultAPI.getUser();
-  const initials = () => window.TV_USER_INITIALS || 'TV';
+(async () => {
+  let activeUser;
+  try { activeUser = await window.TV_AUTH_READY; } catch { return; }
+
+  const user = () => TraceVaultAPI.getUser() || activeUser;
+  const initials = () => window.TV_USER_INITIALS || '?';
   let pendingPhoto = null;
 
-  // Populate live account metadata (ID, created date, last sign-in)
-  const u0 = user();
   const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
-  const fmtDt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Just now');
-  document.querySelectorAll('[data-user-id]').forEach((el) => { el.textContent = u0.id || 'TV-2026-0001'; });
-  document.querySelectorAll('[data-user-created]').forEach((el) => { el.textContent = fmtDate(u0.createdAt); });
-  document.querySelectorAll('[data-user-last-signin]').forEach((el) => { el.textContent = fmtDt(u0.lastSignInAt); });
-  const editIdInput = document.getElementById('editId');
-  if (editIdInput && u0.id) editIdInput.value = u0.id;
+  const fmtDt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
+  function paintProfileFields(u) {
+    document.querySelectorAll('[data-user-id]').forEach((el) => { el.textContent = u.id || '—'; });
+    document.querySelectorAll('[data-user-created]').forEach((el) => { el.textContent = fmtDate(u.createdAt); });
+    document.querySelectorAll('[data-user-last-signin]').forEach((el) => { el.textContent = fmtDt(u.lastSignInAt); });
+    const editIdInput = document.getElementById('editId');
+    if (editIdInput) editIdInput.value = u.id || '';
+  }
 
   function paintAvatar(el, photo) {
     el.textContent = '';
@@ -22,6 +26,8 @@
     else el.textContent = initials();
   }
   const paintAll = () => document.querySelectorAll('[data-user-initials]').forEach((el) => paintAvatar(el, user().photo));
+
+  paintProfileFields(activeUser);
 
   // Upload photo
   const input = document.getElementById('photoInput');
@@ -42,14 +48,18 @@
   document.querySelectorAll('[data-open="photoModal"]').forEach((b) => b.addEventListener('click', () => { pendingPhoto = null; input.value = ''; paintAvatar(preview, user().photo); }));
   document.getElementById('savePhoto').addEventListener('click', async () => {
     if (!pendingPhoto) { UI.toast('Choose a photo first.', 'error'); return; }
-    await TraceVaultAPI.updateProfile({ photo: pendingPhoto });
-    paintAll(); UI.closeModal('photoModal'); UI.toast('Profile photo updated.');
+    try {
+      await TraceVaultAPI.updateProfile({ photo: pendingPhoto });
+      paintAll(); UI.closeModal('photoModal'); UI.toast('Profile photo updated.');
+    } catch (err) { UI.toast(err.message || 'Could not update photo.', 'error'); }
   });
 
   // Delete photo
   document.getElementById('confirmDeletePhoto').addEventListener('click', async () => {
-    await TraceVaultAPI.updateProfile({ photo: null });
-    paintAll(); UI.closeModal('deletePhotoModal'); UI.toast('Profile photo removed.');
+    try {
+      await TraceVaultAPI.updateProfile({ photo: null });
+      paintAll(); UI.closeModal('deletePhotoModal'); UI.toast('Profile photo removed.');
+    } catch (err) { UI.toast(err.message || 'Could not remove photo.', 'error'); }
   });
 
   // Edit profile
@@ -66,10 +76,11 @@
     if (!ok) return;
     const btn = form.querySelector('[type=submit]'); UI.setLoading(btn, true);
     try {
-      await TraceVaultAPI.updateProfile({ name, email });
-      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
-      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = email; });
-      window.TV_USER_INITIALS = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+      const updated = await TraceVaultAPI.updateProfile({ name, email });
+      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = updated.name; });
+      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = updated.email; });
+      window.TV_USER_INITIALS = updated.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+      paintProfileFields(updated);
       paintAll(); UI.closeModal('editModal'); UI.toast('Profile updated.');
     } catch (err) {
       UI.setError('fEditEmail', err.message || 'Could not update profile.');
