@@ -40,13 +40,20 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationProvider authenticationProvider) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            AuthenticationProvider authenticationProvider,
+            @Value("${tracevault.cookie.same-site:Lax}") String cookieSameSite,
+            @Value("${tracevault.cookie.secure:false}") boolean cookieSecure) throws Exception {
+        CookieCsrfTokenRepository csrfRepo = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfRepo.setCookieCustomizer(cookie -> cookie.sameSite(cookieSameSite).secure(cookieSecure));
+
         http.authenticationProvider(authenticationProvider)
-            // Lets the static frontend (served on another port) call the API.
+            // Lets the static frontend (served on another port or Vercel) call the API.
             .cors(Customizer.withDefaults())
             // CSRF stays on. The frontend gets a token from GET /api/auth/csrf
             // and sends it back in the X-XSRF-TOKEN header.
-            .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+            .csrf(csrf -> csrf.csrfTokenRepository(csrfRepo))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
