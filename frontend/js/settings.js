@@ -20,6 +20,11 @@
       const updated = await TraceVaultAPI.updateProfile({ name, email });
       document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = updated.name; });
       document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = updated.email; });
+      const nextInitials = (updated.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+      window.TV_USER_INITIALS = nextInitials;
+      document.querySelectorAll('[data-user-initials]').forEach((el) => {
+        if (!el.querySelector('img')) el.textContent = nextInitials;
+      });
       UI.toast('Personal information updated.');
     } catch (err) {
       UI.setError('fInfoEmail', err.message || 'Could not update personal information.');
