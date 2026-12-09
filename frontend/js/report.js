@@ -51,6 +51,7 @@
   const contentWrap = document.getElementById('reportContent');
 
   try {
+    await window.TV_AUTH_READY;
     if (!id) {
       const list = await TraceVaultAPI.getAnalyses();
       if (!list.length) {
