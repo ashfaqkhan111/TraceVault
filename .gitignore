@@ -1,3 +1,7 @@
+# Node / Vercel
+node_modules/
+.vercel/
+
 # Secrets and environment variables
 .env
 .env.*
