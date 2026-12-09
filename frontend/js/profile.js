@@ -51,20 +51,26 @@
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
   drop.addEventListener('drop', (e) => readPhoto(e.dataTransfer.files[0]));
   document.querySelectorAll('[data-open="photoModal"]').forEach((b) => b.addEventListener('click', () => { pendingPhoto = null; input.value = ''; paintAvatar(preview, user().photo); }));
-  document.getElementById('savePhoto').addEventListener('click', async () => {
+  const savePhotoBtn = document.getElementById('savePhoto');
+  savePhotoBtn.addEventListener('click', async () => {
     if (!pendingPhoto) { UI.toast('Choose a photo first.', 'error'); return; }
+    UI.setLoading(savePhotoBtn, true);
     try {
       await TraceVaultAPI.updateProfile({ photo: pendingPhoto });
-      paintAll(); UI.closeModal('photoModal'); UI.toast('Profile photo updated.');
+      paintAll(); UI.closeModal('photoModal'); UI.toast('Profile photo saved.');
     } catch (err) { UI.toast(err.message || 'Could not update photo.', 'error'); }
+    finally { UI.setLoading(savePhotoBtn, false); }
   });
 
   // Delete photo
-  document.getElementById('confirmDeletePhoto').addEventListener('click', async () => {
+  const deletePhotoBtn = document.getElementById('confirmDeletePhoto');
+  deletePhotoBtn.addEventListener('click', async () => {
+    UI.setLoading(deletePhotoBtn, true);
     try {
       await TraceVaultAPI.updateProfile({ photo: null });
       paintAll(); UI.closeModal('deletePhotoModal'); UI.toast('Profile photo removed.');
     } catch (err) { UI.toast(err.message || 'Could not remove photo.', 'error'); }
+    finally { UI.setLoading(deletePhotoBtn, false); }
   });
 
   // Edit profile

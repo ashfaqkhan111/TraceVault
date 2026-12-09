@@ -176,7 +176,6 @@ const TraceVaultAPI = (() => {
   }
 
   function toUser(dto) {
-    const photoKey = dto.userId ? `tv_photo_${dto.userId}` : null;
     return {
       name: dto.fullName,
       email: dto.email,
@@ -185,7 +184,7 @@ const TraceVaultAPI = (() => {
       accountStatus: dto.accountStatus,
       createdAt: dto.createdAt || null,
       lastSignInAt: dto.lastSignInAt || null,
-      photo: photoKey ? store.get(photoKey, null) : null,
+      photo: dto.profilePhoto || null,
     };
   }
 
@@ -265,14 +264,20 @@ const TraceVaultAPI = (() => {
     },
 
     async updateProfile(data) {
-      if ('photo' in data && currentUser && currentUser.userId) {
-        const key = `tv_photo_${currentUser.userId}`;
-        if (data.photo) store.set(key, data.photo); else store.remove(key);
-        currentUser.photo = data.photo || null;
+      const payload = {};
+      if ('name' in data) payload.name = data.name;
+      if ('email' in data) payload.email = data.email;
+      if ('photo' in data) {
+        if (data.photo) {
+          payload.photo = data.photo;
+        } else {
+          payload.photo = null;
+          payload.removePhoto = true;
+        }
       }
-      if (!('name' in data) && !('email' in data)) return currentUser;
-      const dto = await request('PUT', '/account', { json: { name: data.name, email: data.email } });
+      const dto = await request('PUT', '/account', { json: payload });
       currentUser = toUser(dto);
+      if (currentUser.userId) store.remove(`tv_photo_${currentUser.userId}`);
       return currentUser;
     },
 
