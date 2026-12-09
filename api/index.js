@@ -788,22 +788,26 @@ async function handler(req, res) {
           await client.query('INSERT INTO report_limitation (report_id, limitation) VALUES ($1, $2)', [reportId, lim]);
         }
 
-        // 12. Notification
+        // 12. Notification (respect verification_updates preference for non-security notices)
         const isHigh = result.riskScore >= 50;
-        await client.query(
-          `INSERT INTO notification (notification_id, user_id, title, category, body, action_label, target_type, target_id, is_read, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, 'REPORT', $7, false, $8)`,
-          [
-            crypto.randomUUID(),
-            user.user_id,
-            isHigh ? 'Suspicious indicators detected' : 'Verification completed',
-            isHigh ? 'SECURITY' : 'VERIFICATION',
-            `${result.safeFileName} finished analysis with risk score ${result.riskScore}/100 (${result.findings.length} finding${result.findings.length === 1 ? '' : 's'}). Report ${reportCode} is ready.`,
-            isHigh || result.findings.length ? 'View Findings' : 'View Report',
-            analysisId,
-            completedAt,
-          ]
-        );
+        const prefRes = await client.query('SELECT verification_updates FROM user_settings WHERE user_id = $1', [user.user_id]);
+        const verifEnabled = !prefRes.rows.length || prefRes.rows[0].verification_updates !== false;
+        if (isHigh || verifEnabled) {
+          await client.query(
+            `INSERT INTO notification (notification_id, user_id, title, category, body, action_label, target_type, target_id, is_read, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 'REPORT', $7, false, $8)`,
+            [
+              crypto.randomUUID(),
+              user.user_id,
+              isHigh ? 'Suspicious indicators detected' : 'Verification completed',
+              isHigh ? 'SECURITY' : 'VERIFICATION',
+              `${result.safeFileName} finished analysis with risk score ${result.riskScore}/100 (${result.findings.length} finding${result.findings.length === 1 ? '' : 's'}). Report ${reportCode} is ready.`,
+              isHigh || result.findings.length ? 'View Findings' : 'View Report',
+              analysisId,
+              completedAt,
+            ]
+          );
+        }
 
         return {
           id: analysisId,
@@ -921,11 +925,14 @@ async function handler(req, res) {
         for (const lim of (orig.report?.limitations || ['Findings are indicators, not proof.'])) {
           await client.query('INSERT INTO report_limitation (report_id, limitation) VALUES ($1, $2)', [reportId, lim]);
         }
-        await client.query(
-          `INSERT INTO notification (notification_id, user_id, title, category, body, action_label, target_type, target_id, is_read, created_at)
-           VALUES ($1, $2, 'Re-analysis completed', 'VERIFICATION', $3, 'View Report', 'REPORT', $4, false, $5)`,
-          [crypto.randomUUID(), user.user_id, `Fresh forensic report ${reportCode} generated for ${orig.fileName}.`, analysisId, now]
-        );
+        const prefRes = await client.query('SELECT verification_updates FROM user_settings WHERE user_id = $1', [user.user_id]);
+        if (!prefRes.rows.length || prefRes.rows[0].verification_updates !== false) {
+          await client.query(
+            `INSERT INTO notification (notification_id, user_id, title, category, body, action_label, target_type, target_id, is_read, created_at)
+             VALUES ($1, $2, 'Re-analysis completed', 'VERIFICATION', $3, 'View Report', 'REPORT', $4, false, $5)`,
+            [crypto.randomUUID(), user.user_id, `Fresh forensic report ${reportCode} generated for ${orig.fileName}.`, analysisId, now]
+          );
+        }
 
         return {
           id: analysisId,
