@@ -9,7 +9,8 @@
   const countEl = document.getElementById('histCount');
   const pagerInfo = document.getElementById('pagerInfo');
   const pager = document.getElementById('pager');
-  let items = []; let total = 0; let status = 'all'; let page = 1;
+  const PAGE_SIZE = 7;
+  let allItems = []; let status = 'all'; let page = 1;
 
   const svg = (p) => `<svg class="ic" viewBox="0 0 24 24">${p}</svg>`;
   const I = {
@@ -43,15 +44,21 @@
   };
   const TONE = { completed: '', processing: ' hist-row--yellow', failed: ' hist-row--red' };
 
-  function visible() {
+  function filteredAll() {
     const q = search.value.trim().toLowerCase();
-    return items.filter((it) => (status === 'all' || it.status === status) && (!q || it.name.toLowerCase().includes(q) || it.hash.toLowerCase().includes(q)));
+    return allItems.filter((it) => (status === 'all' || it.status === status) && (!q || it.name.toLowerCase().includes(q) || it.hash.toLowerCase().includes(q)));
   }
 
   const shortHash = (h) => (h && h.length > 16 ? `${h.slice(0, 10)}…${h.slice(-6)}` : (h || '—'));
 
   function render() {
-    const rows = visible();
+    const matched = filteredAll();
+    const totalMatched = matched.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatched / PAGE_SIZE));
+    if (page > totalPages) page = totalPages;
+    const start = (page - 1) * PAGE_SIZE;
+    const rows = matched.slice(start, start + PAGE_SIZE);
+
     listEl.innerHTML = rows.length ? rows.map((it) => `
       <div class="hist-row${TONE[it.status]}">
         ${I.file}
@@ -61,54 +68,56 @@
         <div class="hist-col"><small>Integrity</small>${INTEGRITY[it.integrity]}</div>
         <div class="hist-col"><small>Status</small>${STATUS[it.status]}</div>
         ${ACTION[it.status](it)}
-      </div>`).join('') : '<p class="empty-state">No verifications match your search.</p>';
-    const filtered = rows.length !== items.length;
-    countEl.textContent = filtered ? `Showing ${rows.length} matching items on this page` : `Showing ${items.length} of ${total} registered evidence items`;
-    const from = rows.length ? (page - 1) * 7 + 1 : 0;
-    const to = rows.length ? Math.min(from + rows.length - 1, total) : 0;
-    pagerInfo.textContent = total ? `Showing ${from}-${to} of ${total} items` : 'No items yet';
+      </div>`).join('') : `<p class="empty-state">${allItems.length ? 'No verifications match your search.' : 'No verifications yet. Upload a file to get started.'}</p>`;
+
+    const isFiltered = status !== 'all' || search.value.trim().length > 0;
+    countEl.textContent = isFiltered
+      ? `Showing ${totalMatched} matching item${totalMatched === 1 ? '' : 's'} of ${allItems.length} total`
+      : `${allItems.length} registered evidence item${allItems.length === 1 ? '' : 's'}`;
+    const from = rows.length ? start + 1 : 0;
+    const to = rows.length ? start + rows.length : 0;
+    pagerInfo.textContent = totalMatched ? `Showing ${from}-${to} of ${totalMatched} items` : 'No items to display';
+    renderPager(totalPages);
   }
 
-  function renderPager() {
-    const pages = Math.max(1, Math.ceil(total / 7));
+  function renderPager(pages) {
     const nums = [];
     for (let i = 1; i <= pages; i++) {
       if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i);
       else if (nums[nums.length - 1] !== '…') nums.push('…');
     }
-    pager.innerHTML = `<button type="button" data-page="${Math.max(1, page - 1)}" aria-label="Previous page">${I.left}</button>` +
+    pager.innerHTML = `<button type="button" data-page="${Math.max(1, page - 1)}" aria-label="Previous page"${page <= 1 ? ' disabled' : ''}>${I.left}</button>` +
       nums.map((n) => (n === '…' ? '<span>…</span>' : `<button type="button" data-page="${n}" class="${n === page ? 'is-active' : ''}">${n}</button>`)).join('') +
-      `<button type="button" data-page="${Math.min(pages, page + 1)}" aria-label="Next page">${I.right}</button>`;
+      `<button type="button" data-page="${Math.min(pages, page + 1)}" aria-label="Next page"${page >= pages ? ' disabled' : ''}>${I.right}</button>`;
   }
 
   async function load() {
     listEl.innerHTML = '<p class="empty-state">Loading…</p>';
     try {
       await window.TV_AUTH_READY;
-      const res = await TraceVaultAPI.getAnalyses({ page });
-      const all = res.items || [];
-      total = all.length;
-      const start = (page - 1) * 7;
-      items = all.slice(start, start + 7);
-      render(); renderPager();
+      const res = await TraceVaultAPI.getAnalyses();
+      allItems = res.items || [];
+      render();
     } catch (err) {
       listEl.innerHTML = `<p class="empty-state">${esc(err.message || 'Could not load verification history.')}</p>`;
       countEl.textContent = 'Unavailable';
       pagerInfo.textContent = '';
+      pager.innerHTML = '';
     }
   }
 
-  search.addEventListener('input', render);
+  search.addEventListener('input', () => { page = 1; render(); });
   filterBtn.addEventListener('click', (e) => { e.stopPropagation(); const open = menu.classList.toggle('is-open'); filterBtn.setAttribute('aria-expanded', open); });
   document.addEventListener('click', () => { menu.classList.remove('is-open'); filterBtn.setAttribute('aria-expanded', 'false'); });
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     status = b.dataset.status;
+    page = 1;
     menu.querySelectorAll('button').forEach((x) => x.classList.toggle('is-active', x === b));
     filterBtn.querySelector('span').textContent = status === 'all' ? 'Filter' : b.textContent;
     render();
   });
-  pager.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; page = +b.dataset.page; load(); });
+  pager.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; page = +b.dataset.page; render(); });
   listEl.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-reanalyze]');
     if (!b) return;
@@ -127,7 +136,7 @@
   document.getElementById('refreshBtn').addEventListener('click', load);
   document.getElementById('exportCsv').addEventListener('click', () => {
     const head = ['File name', 'SHA-256', 'Size', 'Format', 'Date analyzed', 'Integrity', 'Status'];
-    const csv = [head, ...visible().map((i) => [i.name, i.hash, i.size, i.format, i.date, i.integrity, i.status])]
+    const csv = [head, ...filteredAll().map((i) => [i.name, i.hash, i.size, i.format, i.date, i.integrity, i.status])]
       .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
