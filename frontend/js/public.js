@@ -42,19 +42,21 @@
     if (!ok) return;
     const btn = form.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
     try {
-      if (window.TraceVaultAPI && TraceVaultAPI.submitContactMessage) {
-        await TraceVaultAPI.submitContactMessage({
-          fullName: name,
-          email,
-          topic: topicMap[topicLabel] || 'OTHER',
-          message: msg,
-          consent: true,
-        });
+      if (!window.TraceVaultAPI || !TraceVaultAPI.submitContactMessage) {
+        throw new Error('Backend API client is not loaded.');
       }
+      await TraceVaultAPI.submitContactMessage({
+        fullName: name,
+        email,
+        topic: topicMap[topicLabel] || 'OTHER',
+        message: msg,
+        consent: true,
+      });
       btn.textContent = 'Message sent';
       form.reset();
-    } catch {
-      btn.textContent = 'Could not send — try again';
+    } catch (err) {
+      set('fMsg', err.message || 'Could not send message. Please verify the backend server is running.');
+      btn.textContent = 'Failed — try again';
     }
     setTimeout(() => { btn.disabled = false; btn.textContent = 'Send Message'; }, 3000);
   });
