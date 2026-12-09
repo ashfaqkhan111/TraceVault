@@ -1,0 +1,13 @@
+{
+  "name": "tracevault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TraceVault — AI-Assisted Digital Forensics Platform (Vercel + Supabase PostgreSQL)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "busboy": "^1.6.0",
+    "pg": "^8.13.1"
+  }
+}
