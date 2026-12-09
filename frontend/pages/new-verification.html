@@ -39,7 +39,7 @@
     </div>
   </div>
   <div class="topbar__right">
-    <a href="notifications.html" class="icon-btn" aria-label="Notifications"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></a>
+    <a href="notifications.html" class="icon-btn" aria-label="Notifications"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="icon-btn__dot" data-unread-dot hidden></span></a>
     <a href="profile.html" class="user-chip"><span class="avatar" data-user-initials>—</span><span data-user-name>Loading…</span></a>
   </div>
 </header>
@@ -47,16 +47,16 @@
 
     <section class="card upload-card">
       <h2>Upload File</h2>
-      <p>Upload the file you want us to analyze. You can upload one or multiple files depending on the selected service.</p>
+      <p>Upload a digital evidence file for automated forensic verification, SHA-256 sealing, and AI-assisted reporting.</p>
 
       <div class="dropzone" id="dropzone">
-        <h3>Drag &amp; drop your files</h3>
+        <h3>Drag &amp; drop your file</h3>
         <p>or click the button below to browse your device</p>
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
         <label class="btn btn--primary" for="fileInput"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Browse Files</label>
         <input type="file" id="fileInput" class="sr-only" accept=".pdf,.jpg,.jpeg,.png,.eml,.docx,.odt,.zip,.apk,.dmp,.exe" />
         <small>Supported: PDF &bull; JPG &bull; PNG &bull; EML &bull; DOCX &bull; ODT &bull; ZIP &bull; APK &bull; DMP &bull; EXE</small>
-        <small>Maximum file size: 100 MB</small>
+        <small id="uploadMaxSize">Maximum file size: 4 MB</small>
         <small>Maximum files: 1</small>
       </div>
 

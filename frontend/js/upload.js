@@ -2,8 +2,12 @@
    TraceVault — New verification (file upload)
    ============================================================ */
 (() => {
-  const MAX = 100 * 1024 * 1024;
+  const IS_VERCEL = TraceVaultAPI.BASE_URL === '/api';
+  const MAX_MB = IS_VERCEL ? 4 : 100;
+  const MAX = MAX_MB * 1024 * 1024;
   const ALLOWED = ['pdf', 'jpg', 'jpeg', 'png', 'eml', 'docx', 'odt', 'zip', 'apk', 'dmp', 'exe'];
+  const maxHint = document.getElementById('uploadMaxSize');
+  if (maxHint) maxHint.textContent = `Maximum file size: ${MAX_MB} MB`;
   const drop = document.getElementById('dropzone');
   const input = document.getElementById('fileInput');
   const list = document.getElementById('fileList');
@@ -18,15 +22,16 @@
     if (!file) { list.innerHTML = '<p class="uploaded__empty">No file selected yet.</p>'; return; }
     list.innerHTML = `<div class="file-row">${FILE_ICON}<div><strong></strong><small></small></div><button type="button" aria-label="Remove file">${TRASH}</button></div>`;
     list.querySelector('strong').textContent = file.name;
-    list.querySelector('small').textContent = `${TraceVaultAPI.formatSize(file.size)} Uploaded Successfully`;
+    list.querySelector('small').textContent = `${TraceVaultAPI.formatSize(file.size)} · Ready for investigation`;
     list.querySelector('button').addEventListener('click', () => { file = null; input.value = ''; render(); });
   }
 
   function accept(f) {
     if (!f) return;
-    const ext = f.name.split('.').pop().toLowerCase();
-    if (!ALLOWED.includes(ext)) { UI.toast(`.${ext} files are not supported yet.`, 'error'); return; }
-    if (f.size > MAX) { UI.toast('That file is larger than 100 MB.', 'error'); return; }
+    const hasDot = f.name.includes('.');
+    const ext = hasDot ? f.name.split('.').pop().toLowerCase() : '';
+    if (!ext || !ALLOWED.includes(ext)) { UI.toast(ext ? `.${ext} files are not supported yet.` : 'Files without an extension are not supported.', 'error'); return; }
+    if (f.size > MAX) { UI.toast(`That file is larger than ${MAX_MB} MB.`, 'error'); return; }
     file = f; render();
   }
 
