@@ -23,7 +23,7 @@ function buildConfig() {
         : { rejectUnauthorized: false },
       max: 1,
       idleTimeoutMillis: 5000,
-      connectionTimeoutMillis: 8000,
+      connectionTimeoutMillis: 15000,
       allowExitOnIdle: true,
     };
   }
@@ -47,7 +47,7 @@ function buildConfig() {
         : { rejectUnauthorized: false },
       max: 1,
       idleTimeoutMillis: 5000,
-      connectionTimeoutMillis: 8000,
+      connectionTimeoutMillis: 15000,
       allowExitOnIdle: true,
     };
   }
