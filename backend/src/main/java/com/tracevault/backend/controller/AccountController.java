@@ -9,6 +9,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,9 +18,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.tracevault.backend.dto.UserResponseDTO;
 import com.tracevault.backend.entity.User;
+import com.tracevault.backend.entity.UserSettings;
 import com.tracevault.backend.enms.AccountStatus;
+import com.tracevault.backend.enms.NotificationCategory;
+import com.tracevault.backend.enms.NotificationTargetType;
 import com.tracevault.backend.repository.UserRepository;
+import com.tracevault.backend.service.NotificationService;
 import com.tracevault.backend.service.UserService;
+import com.tracevault.backend.service.UserSettingService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,16 +38,44 @@ public class AccountController {
     private final UserService userService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserSettingService userSettingService;
+    private final NotificationService notificationService;
 
-    public AccountController(UserService userService, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AccountController(UserService userService,
+                             UserRepository userRepository,
+                             PasswordEncoder passwordEncoder,
+                             UserSettingService userSettingService,
+                             NotificationService notificationService) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.userSettingService = userSettingService;
+        this.notificationService = notificationService;
     }
 
     public record UpdateAccountRequest(String name, String email) {}
 
     public record ChangePasswordRequest(String current, String next) {}
+
+    public record AccountSettingsDTO(boolean pushEnabled, boolean emailEnabled, boolean verificationUpdates) {
+        static AccountSettingsDTO from(UserSettings s) {
+            return new AccountSettingsDTO(s.isPushEnabled(), s.isEmailEnabled(), s.isVerificationUpdates());
+        }
+    }
+
+    @GetMapping("/settings")
+    public AccountSettingsDTO getSettings(Authentication authentication) {
+        User user = userService.getUserByEmail(authentication.getName());
+        return AccountSettingsDTO.from(userSettingService.getOrCreateUserSettings(user.getUserId()));
+    }
+
+    @PutMapping("/settings")
+    public AccountSettingsDTO updateSettings(@RequestBody AccountSettingsDTO request, Authentication authentication) {
+        User user = userService.getUserByEmail(authentication.getName());
+        UserSettings updated = userSettingService.updateUserSettings(
+                user.getUserId(), request.pushEnabled(), request.emailEnabled(), request.verificationUpdates());
+        return AccountSettingsDTO.from(updated);
+    }
 
     @PutMapping
     public UserResponseDTO update(@RequestBody UpdateAccountRequest request, Authentication authentication) {
@@ -73,6 +107,14 @@ public class AccountController {
         }
         user.setPasswordHash(passwordEncoder.encode(request.next()));
         userRepository.save(user);
+        notificationService.createNotification(
+                user.getUserId(),
+                NotificationCategory.SECURITY,
+                "Password changed successfully",
+                "Your TraceVault account password was updated. If this wasn't you, reset it immediately.",
+                "Account Settings",
+                NotificationTargetType.ACCOUNT,
+                user.getUserId());
         return Map.of("message", "Password changed.");
     }
 
