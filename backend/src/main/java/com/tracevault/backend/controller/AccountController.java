@@ -2,6 +2,7 @@ package com.tracevault.backend.controller;
 
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +54,10 @@ public class AccountController {
         this.notificationService = notificationService;
     }
 
-    public record UpdateAccountRequest(String name, String email) {}
+    private static final Pattern PHOTO_DATA_URL = Pattern.compile("^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$");
+    private static final int MAX_PHOTO_LENGTH = 3_000_000;
+
+    public record UpdateAccountRequest(String name, String email, String photo, Boolean removePhoto) {}
 
     public record ChangePasswordRequest(String current, String next) {}
 
@@ -91,6 +95,22 @@ public class AccountController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter your full name.");
             }
             user.setFullName(name);
+        }
+        if (Boolean.TRUE.equals(request.removePhoto())) {
+            user.setProfilePhoto(null);
+        } else if (request.photo() != null) {
+            String rawPhoto = request.photo().trim();
+            if (rawPhoto.isEmpty()) {
+                user.setProfilePhoto(null);
+            } else {
+                if (!PHOTO_DATA_URL.matcher(rawPhoto).matches()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile photo must be a valid JPG, PNG, or WebP image.");
+                }
+                if (rawPhoto.length() > MAX_PHOTO_LENGTH) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile photo is too large (max 2 MB).");
+                }
+                user.setProfilePhoto(rawPhoto);
+            }
         }
         return userService.convertToDTO(userRepository.save(user));
     }

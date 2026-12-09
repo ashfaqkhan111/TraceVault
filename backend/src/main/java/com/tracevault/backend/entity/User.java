@@ -55,6 +55,9 @@ public class User {
     @Column (name = "delete_at")
     private OffsetDateTime deleteAt;
 
+    @Column (name = "profile_photo", columnDefinition = "TEXT")
+    private String profilePhoto;
+
 
     @PrePersist 
     protected void onCreate(){

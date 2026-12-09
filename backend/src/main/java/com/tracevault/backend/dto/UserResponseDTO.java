@@ -14,16 +14,21 @@ public class UserResponseDTO {
     private AccountStatus accountStatus;
     private OffsetDateTime createdAt;
     private OffsetDateTime lastSignInAt;
+    private String profilePhoto;
 
     public UserResponseDTO(){
 
     }
 
     public UserResponseDTO(UUID userId, String accountCode, String fullName, String email, AccountStatus accountStatus, OffsetDateTime createdAt){
-        this(userId, accountCode, fullName, email, accountStatus, createdAt, null);
+        this(userId, accountCode, fullName, email, accountStatus, createdAt, null, null);
     }
 
     public UserResponseDTO(UUID userId, String accountCode, String fullName, String email, AccountStatus accountStatus, OffsetDateTime createdAt, OffsetDateTime lastSignInAt){
+        this(userId, accountCode, fullName, email, accountStatus, createdAt, lastSignInAt, null);
+    }
+
+    public UserResponseDTO(UUID userId, String accountCode, String fullName, String email, AccountStatus accountStatus, OffsetDateTime createdAt, OffsetDateTime lastSignInAt, String profilePhoto){
         this.userId = userId;
         this.accountCode = accountCode;
         this.fullName = fullName;
@@ -31,6 +36,7 @@ public class UserResponseDTO {
         this.accountStatus = accountStatus;
         this.createdAt = createdAt;
         this.lastSignInAt = lastSignInAt;
+        this.profilePhoto = profilePhoto;
     }
 
     public UUID getUserId(){
@@ -53,5 +59,8 @@ public class UserResponseDTO {
     }
     public OffsetDateTime getLastSignInAt(){
         return lastSignInAt;
+    }
+    public String getProfilePhoto(){
+        return profilePhoto;
     }
 }

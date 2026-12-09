@@ -43,7 +43,8 @@ public class UserService {
             user.getEmail(),
             user.getAccountStatus(),
             user.getCreatedAt(),
-            user.getLastSignInAt()
+            user.getLastSignInAt(),
+            user.getProfilePhoto()
         );
 
     }
