@@ -1,9 +1,9 @@
 /* ============================================================
    TraceVault — Sign in, sign up, forgot and reset password
    ============================================================ */
-.auth { min-height: 100vh; background: var(--tv-bg); padding: 80px 32px; }
-.auth__grid { display: grid; grid-template-columns: 480px 518px; justify-content: space-between; max-width: 1178px; margin: 0 auto; }
-.auth__form { display: flex; flex-direction: column; padding-top: 32px; }
+.auth { min-height: 100vh; background: var(--tv-bg); padding: 64px 24px; }
+.auth__grid { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 520px); justify-content: space-between; gap: 40px; max-width: var(--container); margin: 0 auto; align-items: start; }
+.auth__form { display: flex; flex-direction: column; padding-top: 24px; min-width: 0; }
 
 .auth-brand { display: flex; align-items: center; gap: 12px; }
 .auth-brand img { width: 96px; height: 86px; }
@@ -12,7 +12,7 @@
 
 .auth__title { margin-top: 56px; font-size: 46px; font-weight: 700; color: var(--tv-text); }
 .auth__lead { margin-top: 16px; max-width: 420px; font-size: 18px; line-height: 1.22; color: var(--tv-muted); }
-.auth__fields { display: flex; flex-direction: column; gap: 24px; margin-top: 32px; max-width: 440px; }
+.auth__fields { display: flex; flex-direction: column; gap: 24px; margin-top: 32px; width: 100%; max-width: 440px; }
 .auth__row { display: flex; align-items: center; justify-content: space-between; }
 .auth__row a { font-size: 14px; font-weight: 500; color: var(--tv-green); text-decoration: underline; }
 .auth .btn--lg { box-shadow: var(--sh-btn); }
@@ -35,7 +35,7 @@
 }
 .auth-panel__shield { width: 96px; height: 96px; display: grid; place-items: center; color: #fff; }
 .auth-panel__shield .ic { width: 64px; height: 80px; stroke-width: 1.5; }
-.auth-card { position: relative; width: 320px; margin-top: 24px; padding: 24px; background: #fff; border-radius: var(--r-16); }
+.auth-card { position: relative; width: min(320px, 100%); margin-top: 24px; padding: 24px; background: #fff; border-radius: var(--r-16); }
 .auth-card h3 { font-size: 20px; font-weight: 700; color: var(--tv-text); margin-bottom: 4px; }
 .auth-card li { display: flex; align-items: center; gap: 12px; height: 38px; margin-top: 16px; padding-left: 10px; font-size: 14px; font-weight: 500; color: var(--tv-slate-600); }
 .auth-card li:first-of-type { margin-top: 12px; }
@@ -47,7 +47,7 @@
 /* Forgot password panel */
 .auth-panel--recovery { background: linear-gradient(180deg, #033132 0%, #0C9874 100%); padding-top: 89px; }
 .auth-panel--recovery .auth-panel__shield .ic { width: 56px; height: 63px; stroke-width: 1.8; }
-.recovery { width: 340px; margin-top: 40px; padding: 36px 34px 40px; background: #fff; border-radius: var(--r-16); }
+.recovery { width: min(340px, 100%); margin-top: 40px; padding: 36px 34px 40px; background: #fff; border-radius: var(--r-16); }
 .recovery h3 { font-size: 20px; font-weight: 700; }
 .recovery ol { margin-top: 39px; display: flex; flex-direction: column; gap: 38px; }
 .recovery li { display: flex; align-items: center; gap: 16px; font-size: 15px; color: var(--tv-text); }
@@ -87,20 +87,23 @@
 .success { position: fixed; inset: 0; z-index: 400; display: none; place-items: center; padding: 24px; background: #fff; }
 .success::before { content: ''; position: absolute; inset: 0; background: rgba(14,170,128,.23); }
 .success.is-open { display: grid; animation: tv-fade .2s ease-out; }
-.success__card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 620px; height: 418px; border-radius: var(--r-24); background: var(--tv-grad-success); color: #fff; animation: tv-pop .25s ease-out; }
+.success__card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 620px; min-height: 320px; padding: 48px 24px; border-radius: var(--r-24); background: var(--tv-grad-success); color: #fff; text-align: center; animation: tv-pop .25s ease-out; }
 .success__card .ic { width: 87px; height: 108px; stroke-width: 1.3; }
 .success__card p { margin-top: 32px; font-size: 18px; font-weight: 700; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1024px) {
   .auth__grid { grid-template-columns: minmax(0, 480px); justify-content: center; }
+  .auth__fields { max-width: none; }
   .auth-panel { display: none; }
 }
 @media (max-width: 600px) {
-  .auth { padding: 40px 16px; }
-  .auth-brand img { width: 74px; height: 66px; }
-  .auth-brand .wordmark { font-size: 28px; }
-  .auth__title { margin-top: 36px; font-size: 34px; }
-  .auth__lead { font-size: 16px; }
+  .auth { padding: 36px 16px; }
+  .auth__form { padding-top: 8px; }
+  .auth-brand img { width: 64px; height: 57px; }
+  .auth-brand .wordmark { font-size: 26px; }
+  .auth__title { margin-top: 28px; font-size: 32px; }
+  .auth__lead { font-size: 15.5px; }
+  .auth__row { flex-wrap: wrap; gap: 10px; }
   .reset__card { padding: 28px 20px; }
   .reset__copy { margin-top: 48px; }
 }
