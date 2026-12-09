@@ -338,6 +338,7 @@ async function handler(req, res) {
       if (!body.termsAccepted) throw httpError(400, 'You must accept the Terms of Service.');
 
       const user = await db.withTransaction(async (client) => {
+        await auth.ensureUserPhotoColumn(client);
         const dup = await client.query('SELECT 1 FROM users WHERE LOWER(email) = $1', [email]);
         if (dup.rows.length) throw httpError(409, 'An account with this email already exists.');
 
@@ -349,7 +350,7 @@ async function handler(req, res) {
         const inserted = await client.query(
           `INSERT INTO users (user_id, account_code, full_name, email, password_hash, auth_provider, account_status, terms_accepted_at, created_at)
            VALUES ($1, $2, $3, $4, $5, 'EMAIL', 'ACTIVE', $6, $6)
-           RETURNING user_id, account_code, full_name, email, account_status, created_at, last_sign_in_at`,
+           RETURNING user_id, account_code, full_name, email, account_status, created_at, last_sign_in_at, profile_photo`,
           [userId, accountCode, fullName, email, passwordHash, now]
         );
         await client.query(
@@ -370,8 +371,9 @@ async function handler(req, res) {
       const password = String(body.password || '');
       if (!email || !password) throw httpError(400, 'Email and password are required.');
 
+      await auth.ensureUserPhotoColumn();
       const { rows } = await db.query(
-        `SELECT user_id, account_code, full_name, email, password_hash, account_status, created_at, last_sign_in_at
+        `SELECT user_id, account_code, full_name, email, password_hash, account_status, created_at, last_sign_in_at, profile_photo
          FROM users WHERE LOWER(email) = $1`,
         [email]
       );
@@ -492,10 +494,26 @@ async function handler(req, res) {
       }
       const name = body.name !== undefined ? String(body.name).trim() : user.full_name;
       if (name.length < 2 || name.length > 255) throw httpError(400, 'Enter your full name.');
+
+      const hasPhotoField = Object.prototype.hasOwnProperty.call(body, 'photo');
+      let nextPhoto = user.profile_photo || null;
+      if (body.removePhoto || (hasPhotoField && (body.photo === null || body.photo === ''))) {
+        nextPhoto = null;
+      } else if (hasPhotoField) {
+        const rawPhoto = String(body.photo || '').trim();
+        if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(rawPhoto)) {
+          throw httpError(400, 'Profile photo must be a valid JPG, PNG, or WebP image.');
+        }
+        if (rawPhoto.length > 3_000_000) {
+          throw httpError(400, 'Profile photo is too large (max 2 MB).');
+        }
+        nextPhoto = rawPhoto;
+      }
+
       const { rows } = await db.query(
-        `UPDATE users SET full_name = $1 WHERE user_id = $2
-         RETURNING user_id, account_code, full_name, email, account_status, created_at, last_sign_in_at`,
-        [name, user.user_id]
+        `UPDATE users SET full_name = $1, profile_photo = $2 WHERE user_id = $3
+         RETURNING user_id, account_code, full_name, email, account_status, created_at, last_sign_in_at, profile_photo`,
+        [name, nextPhoto, user.user_id]
       );
       sendJson(res, 200, auth.toUserDto(rows[0]));
       return;

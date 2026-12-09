@@ -4,6 +4,16 @@ const db = require('./db');
 const SESSION_COOKIE = 'TV_SESSION';
 const CSRF_COOKIE = 'XSRF-TOKEN';
 const SESSION_TTL_SEC = 60 * 60 * 24 * 7; // 7 days
+let photoColumnReady = false;
+
+async function ensureUserPhotoColumn(client) {
+  if (photoColumnReady) return;
+  try {
+    const runner = client || db;
+    await runner.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_photo TEXT');
+  } catch { /* ignore if DB role cannot ALTER; column may already exist */ }
+  photoColumnReady = true;
+}
 
 function getSecret() {
   const s = (process.env.AUTH_SECRET || process.env.SESSION_SECRET || process.env.DATABASE_URL || '').trim();
@@ -135,8 +145,9 @@ async function requireAuth(req) {
     err.statusCode = 401;
     throw err;
   }
+  await ensureUserPhotoColumn();
   const { rows } = await db.query(
-    `SELECT user_id, account_code, full_name, email, password_hash, account_status, created_at, last_sign_in_at
+    `SELECT user_id, account_code, full_name, email, password_hash, account_status, created_at, last_sign_in_at, profile_photo
      FROM users
      WHERE user_id = $1 AND account_status = 'ACTIVE'`,
     [session.uid]
@@ -158,6 +169,7 @@ function toUserDto(row) {
     accountStatus: row.account_status,
     createdAt: row.created_at,
     lastSignInAt: row.last_sign_in_at,
+    profilePhoto: row.profile_photo || null,
   };
 }
 
@@ -169,6 +181,7 @@ module.exports = {
   clearSessionCookie,
   issueCsrfToken,
   verifyCsrf,
+  ensureUserPhotoColumn,
   requireAuth,
   toUserDto,
 };
