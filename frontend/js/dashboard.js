@@ -21,7 +21,11 @@
   };
 
   function fmtDate(iso) {
-    return TraceVaultAPI.formatDateOnly(iso);
+    return TraceVaultAPI.formatDate(iso) || '—';
+  }
+
+  function fmtTimeShort(iso) {
+    return TraceVaultAPI.formatTimeShort(iso) || '—';
   }
 
   function shortHash(h) {
@@ -104,7 +108,7 @@
         tl.innerHTML = timeline.map((ev) => {
           const ic = timelineIcon(ev.eventType);
           const groupTag = ev.aiGroup ? ` &middot; ${esc(ev.aiGroup)}` : '';
-          return `<li><span class="tile tile--32${ic.cls}">${ic.icon}</span><div><strong>${esc(ev.title)}</strong><span>${esc(ev.detail || '')}${groupTag} &middot; ${esc(fmtDate(ev.occurredAt))}</span></div></li>`;
+          return `<li><span class="tile tile--32${ic.cls}">${ic.icon}</span><div><strong>${esc(ev.title)}</strong><span>${esc(ev.detail || '')}${groupTag} &middot; ${esc(fmtTimeShort(ev.occurredAt))}</span></div></li>`;
         }).join('');
       }
     }
