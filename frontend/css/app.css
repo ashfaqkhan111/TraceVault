@@ -9,7 +9,9 @@
   background: #fff; border-right: 1px solid var(--tv-border); padding: 17px 16px;
   overflow-y: auto; transition: transform .2s ease;
 }
-.sidebar .brand { margin-bottom: 31px; }
+.sidebar .brand { margin-bottom: 31px; max-width: 100%; }
+.sidebar .brand__logo { width: 46px; height: 42px; }
+.sidebar .brand__text { min-width: 0; }
 .side-nav { display: flex; flex-direction: column; gap: 4px; }
 .side-nav a {
   display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 14px;
@@ -64,7 +66,7 @@
 .stat > div { min-width: 0; }
 .stat small { display: block; font-size: 13px; color: var(--tv-muted); }
 .stat strong { display: block; font-size: 32px; font-weight: 700; line-height: 1.2; }
-.stat span { display: block; font-size: 12px; color: var(--tv-muted); }
+.stat > div > span { display: block; font-size: 12px; color: var(--tv-muted); }
 .table { width: 100%; border-collapse: collapse; }
 .table th { height: 40px; padding: 0 23px; background: var(--tv-bg); text-align: left; font-size: 12px; font-weight: 700; color: var(--tv-muted); text-transform: uppercase; }
 .table td { height: 53px; padding: 10px 23px; border-top: 1px solid var(--tv-border); font-size: 14px; }
@@ -87,7 +89,7 @@
 .timeline li > div { min-width: 0; }
 .timeline li:last-child { border-bottom: 0; }
 .timeline strong { display: block; font-size: 14px; font-weight: 500; word-break: break-word; }
-.timeline span { font-size: 12.5px; color: var(--tv-muted); word-break: break-word; }
+.timeline li > div > span { font-size: 12.5px; color: var(--tv-muted); word-break: break-word; }
 .ai-summary p { font-size: 13.5px; line-height: 1.48; color: var(--tv-muted); }
 .ai-summary .btn { margin-top: 17px; height: 36px; padding: 0 17px; font-size: 13px; font-weight: 700; }
 .integrity li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--tv-border); }
@@ -98,26 +100,18 @@
 .integrity small { font-size: 11.5px; color: var(--tv-muted); }
 .integrity .badge { min-width: 70px; justify-content: center; flex-shrink: 0; }
 .stat .tile {
-
-  display: flex;               /* overrides .stat span's display:block */
-  align-items: center;         /* vertical position of icon inside tile */
-  justify-content: center;     /* horizontal position of icon inside tile */
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   border-radius: 14px;
-  background: #d1fae5;         /* or your green token */
+  background: var(--tv-green-100);
+  color: var(--tv-green-600);
 }
-
-.stat .ic {
+.stat .tile .ic {
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  color: var(--tv-muted);
 }
 
 /* ── New verification ──────────────────────────────────── */
@@ -182,16 +176,19 @@
 .metric small { font-size: 12px; color: var(--tv-muted); }
 .metric strong { display: block; margin-top: 6px; font-size: 26px; font-weight: 700; line-height: 1.15; }
 .metric strong em { font-style: normal; font-size: 13px; font-weight: 500; color: var(--tv-muted); }
-.metric span { display: block; margin-top: 6px; font-size: 11.5px; color: var(--tv-muted); }
-.metric span.is-yellow { color: var(--tv-yellow-600); }
-.metric span.is-green { color: var(--tv-green-600); }
-.metric { align-items: flex-start; }        /* flex-start | center | flex-end: vertical position of the tile */
+.metric > div > span { display: block; margin-top: 6px; font-size: 11.5px; color: var(--tv-muted); }
+.metric > div > span.is-yellow { color: var(--tv-yellow-600); }
+.metric > div > span.is-green { color: var(--tv-green-600); }
+.metric > div > span.is-red { color: var(--tv-red-600); }
 .metric .tile {
-  margin-top: 0;                             /* push down with positive values */
-  margin-right: 0;                           /* push left with positive values */
-  /* or: transform: translate(-4px, 4px); */
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
 }
-.metric .tile .ic { transform: translate(0, 0); }  /* nudge the icon inside the tile */
+.metric .tile .ic { width: 20px; height: 20px; }
 .report-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 17px; margin-top: 25px; align-items: start; }
 .report-grid > .stack { min-width: 0; }
 .tag-ai { height: 24px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: var(--r-full); background: var(--tv-slate-100); font-size: 10.5px; font-weight: 700; color: var(--tv-muted); }
@@ -248,8 +245,8 @@
 .limits li .ic { width: 15px; height: 15px; margin-top: 2px; color: var(--tv-yellow-600); }
 
 /* ── History ───────────────────────────────────────────── */
-.history-tools { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 25px; }
-.search { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; max-width: 680px; height: 43px; padding: 0 16px; background: #fff; border: 1px solid var(--tv-border); border-radius: var(--r-8); }
+.history-tools { display: flex; align-items: center; gap: 14px; margin-bottom: 25px; }
+.search { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; height: 43px; padding: 0 16px; background: #fff; border: 1px solid var(--tv-border); border-radius: var(--r-8); }
 .search .ic { width: 16px; height: 16px; color: var(--tv-slate-400); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 13.5px; background: transparent; }
 .search input::placeholder { color: var(--tv-slate-400); }
@@ -272,8 +269,8 @@
 .hist-row > .ic { width: 18px; height: 18px; color: var(--tv-green-600); }
 .hist-row--yellow > .ic { color: var(--tv-yellow-600); }
 .hist-row--red > .ic { color: var(--tv-red-600); }
-.hist-row strong { display: block; font-size: 13.5px; font-weight: 700; word-break: break-all; }
-.hist-row small { font-size: 11.5px; color: var(--tv-muted); }
+.hist-row strong { display: block; font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-row > div small { display: block; font-size: 11.5px; color: var(--tv-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-col small { display: block; font-size: 9.5px; font-weight: 700; color: var(--tv-muted); text-transform: uppercase; letter-spacing: .03em; }
 .hist-col span { font-size: 12.5px; }
 .fmt { display: inline-block; margin-top: 3px; padding: 2px 8px; border-radius: var(--r-6); background: #fff; font-size: 10.5px; font-weight: 700; }
