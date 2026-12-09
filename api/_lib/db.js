@@ -2,24 +2,39 @@ const { Pool } = require('pg');
 
 let pool = null;
 
+function normalizeSupabasePoolerUrl(connStr) {
+  // Supabase Session Pooler (port 5432) caps total clients at 15 on free tier,
+  // which serverless fan-out on Vercel quickly exhausts (EMAXCONNSESSION).
+  // Supabase Transaction Pooler (port 6543) is designed for stateless serverless functions.
+  if (connStr.includes('.pooler.supabase.com:5432/')) {
+    return connStr.replace('.pooler.supabase.com:5432/', '.pooler.supabase.com:6543/');
+  }
+  return connStr;
+}
+
 function buildConfig() {
-  const connStr = (process.env.DATABASE_URL || '').trim();
-  if (connStr) {
+  const rawConnStr = (process.env.DATABASE_URL || '').trim();
+  if (rawConnStr) {
+    const connStr = normalizeSupabasePoolerUrl(rawConnStr);
     return {
       connectionString: connStr,
       ssl: connStr.includes('localhost') || connStr.includes('127.0.0.1')
         ? false
         : { rejectUnauthorized: false },
-      max: 5,
-      idleTimeoutMillis: 20000,
+      max: 1,
+      idleTimeoutMillis: 5000,
       connectionTimeoutMillis: 8000,
+      allowExitOnIdle: true,
     };
   }
   const host = (process.env.DB_HOST || '').trim();
   const user = (process.env.DB_USERNAME || '').trim();
   const password = (process.env.DB_PASSWORD || '').trim();
   const database = (process.env.DB_NAME || 'postgres').trim();
-  const port = Number(process.env.DB_PORT || 5432);
+  let port = Number(process.env.DB_PORT || 5432);
+  if (host.includes('.pooler.supabase.com') && port === 5432) {
+    port = 6543;
+  }
   if (host && user) {
     return {
       host,
@@ -30,9 +45,10 @@ function buildConfig() {
       ssl: host === 'localhost' || host === '127.0.0.1'
         ? false
         : { rejectUnauthorized: false },
-      max: 5,
-      idleTimeoutMillis: 20000,
+      max: 1,
+      idleTimeoutMillis: 5000,
       connectionTimeoutMillis: 8000,
+      allowExitOnIdle: true,
     };
   }
   return null;
@@ -47,14 +63,27 @@ function getPool() {
     throw err;
   }
   pool = new Pool(cfg);
+  pool.on('error', () => {
+    // Reset stale pool on unexpected idle disconnect so the next request reconnects cleanly
+    pool = null;
+  });
   return pool;
 }
 
-async function query(text, params) {
+function isTransientPoolError(err) {
+  const msg = String(err && err.message || '');
+  return msg.includes('EMAXCONNSESSION') || msg.includes('MaxClientsInSessionMode') || msg.includes('max clients reached');
+}
+
+async function query(text, params, attempt = 0) {
   const p = getPool();
   try {
     return await p.query(text, params);
   } catch (err) {
+    if (isTransientPoolError(err) && attempt < 2) {
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+      return query(text, params, attempt + 1);
+    }
     if (err.code === '23505') {
       const dup = new Error('A record with that unique value already exists.');
       dup.statusCode = 409;
@@ -75,8 +104,12 @@ async function withTransaction(fn) {
   let client;
   try {
     client = await p.connect();
-  } catch {
-    const dbErr = new Error('Database connection failed. Please verify your Supabase DATABASE_URL and credentials.');
+  } catch (err) {
+    const dbErr = new Error(
+      isTransientPoolError(err)
+        ? 'Database connection pool is busy. Please try again in a moment.'
+        : 'Database connection failed. Please verify your Supabase DATABASE_URL and credentials.'
+    );
     dbErr.statusCode = 503;
     throw dbErr;
   }
