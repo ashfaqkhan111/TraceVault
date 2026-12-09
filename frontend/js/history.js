@@ -81,12 +81,19 @@
 
   async function load() {
     listEl.innerHTML = '<p class="empty-state">Loading…</p>';
-    const res = await TraceVaultAPI.getAnalyses({ page });
-    const all = res.items || [];
-    total = all.length;
-    const start = (page - 1) * 7;
-    items = all.slice(start, start + 7);
-    render(); renderPager();
+    try {
+      await window.TV_AUTH_READY;
+      const res = await TraceVaultAPI.getAnalyses({ page });
+      const all = res.items || [];
+      total = all.length;
+      const start = (page - 1) * 7;
+      items = all.slice(start, start + 7);
+      render(); renderPager();
+    } catch (err) {
+      listEl.innerHTML = `<p class="empty-state">${esc(err.message || 'Could not load verification history.')}</p>`;
+      countEl.textContent = 'Unavailable';
+      pagerInfo.textContent = '';
+    }
   }
 
   search.addEventListener('input', render);
