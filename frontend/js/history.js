@@ -48,12 +48,14 @@
     return items.filter((it) => (status === 'all' || it.status === status) && (!q || it.name.toLowerCase().includes(q) || it.hash.toLowerCase().includes(q)));
   }
 
+  const shortHash = (h) => (h && h.length > 16 ? `${h.slice(0, 10)}…${h.slice(-6)}` : (h || '—'));
+
   function render() {
     const rows = visible();
     listEl.innerHTML = rows.length ? rows.map((it) => `
       <div class="hist-row${TONE[it.status]}">
         ${I.file}
-        <div><strong>${esc(it.name)}</strong><small>SHA-256 ${esc(it.hash)} &middot; ${esc(it.size)}</small></div>
+        <div><strong title="${esc(it.name)}">${esc(it.name)}</strong><small title="SHA-256: ${esc(it.hash)}">SHA-256 ${esc(shortHash(it.hash))} &middot; ${esc(it.size)}</small></div>
         <div class="hist-col"><small>Format</small><span class="fmt">${esc(it.format)}</span></div>
         <div class="hist-col"><small>Date Analyzed</small><span>${esc(it.date)}</span></div>
         <div class="hist-col"><small>Integrity</small>${INTEGRITY[it.integrity]}</div>
