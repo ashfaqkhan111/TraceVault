@@ -105,11 +105,13 @@
     const intact = d.integrityStatus === 'VERIFIED_INTACT';
     const intEl = document.querySelector('[data-m="integrity"]');
     const intSub = document.querySelector('[data-m="integrity-sub"]');
+    const intTile = document.querySelector('[data-m="integrity-tile"]');
     if (intEl) intEl.textContent = intact ? 'Verified' : labelize(d.integrityStatus);
     if (intSub) {
       intSub.className = intact ? 'is-green' : 'is-red';
       intSub.textContent = intact ? 'SHA-256 matches the stored original' : 'Hash mismatch detected — verify custody';
     }
+    if (intTile) intTile.className = `tile${intact ? '' : ' tile--red'}`;
 
     const findings = d.findings || [];
     const hi = findings.filter((f) => f.severity === 'HIGH').length;
@@ -117,8 +119,10 @@
     const lo = findings.filter((f) => f.severity === 'LOW').length;
     const fcEl = document.querySelector('[data-m="findings-count"]');
     const fbEl = document.querySelector('[data-m="findings-breakdown"]');
+    const fTile = document.querySelector('[data-m="findings-tile"]');
     if (fcEl) fcEl.textContent = findings.length;
     if (fbEl) fbEl.textContent = `${hi} high · ${med} medium · ${lo} low`;
+    if (fTile) fTile.className = `tile${hi > 0 ? ' tile--red' : (med > 0 ? ' tile--yellow' : '')}`;
 
     const confEl = document.querySelector('[data-m="confidence"]');
     const chkEl = document.querySelector('[data-m="checks-sub"]');
@@ -143,7 +147,7 @@
     const fList = document.querySelector('[data-findings-list]');
     if (fList) {
       if (!findings.length) {
-        fList.innerHTML = '<li data-sev="low"><span class="badge badge--green">CLEAN</span><div><strong>No suspicious indicators detected</strong><small>All automated integrity, metadata, and triage checks completed cleanly.</small></div><span class="chip">Forensic Engine</span></li>';
+        fList.innerHTML = '<li data-sev="clean"><span class="badge badge--green">CLEAN</span><div><strong>No suspicious indicators detected</strong><small>All automated integrity, metadata, and triage checks completed cleanly.</small></div><span class="chip">Forensic Engine</span></li>';
       } else {
         fList.innerHTML = findings.map((f) => {
           const sev = (f.severity || 'LOW').toLowerCase();
@@ -283,10 +287,25 @@
   const seg = document.querySelector('[data-seg]');
   seg && seg.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    const sev = b.dataset.sev;
     seg.querySelectorAll('button').forEach((x) => x.classList.toggle('is-active', x === b));
-    document.querySelectorAll('[data-findings-list] li').forEach((li) => {
-      li.hidden = b.dataset.sev !== 'all' && li.dataset.sev !== b.dataset.sev;
+    const list = document.querySelector('[data-findings-list]');
+    if (!list) return;
+    const prevEmpty = list.querySelector('[data-filter-empty]');
+    if (prevEmpty) prevEmpty.remove();
+    let visibleCount = 0;
+    list.querySelectorAll('li').forEach((li) => {
+      const show = sev === 'all' || li.dataset.sev === sev;
+      li.hidden = !show;
+      if (show) visibleCount++;
     });
+    if (visibleCount === 0) {
+      const empty = document.createElement('li');
+      empty.dataset.filterEmpty = '1';
+      empty.style.gridTemplateColumns = '1fr';
+      empty.innerHTML = `<div style="text-align:center;padding:8px 0"><small>No ${esc(sev)}-severity findings recorded in this analysis.</small></div>`;
+      list.appendChild(empty);
+    }
   });
 
   // Copy SHA-256 hash
