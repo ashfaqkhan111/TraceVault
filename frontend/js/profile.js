@@ -16,6 +16,11 @@
     document.querySelectorAll('[data-user-id]').forEach((el) => { el.textContent = u.id || '—'; });
     document.querySelectorAll('[data-user-created]').forEach((el) => { el.textContent = fmtDate(u.createdAt); });
     document.querySelectorAll('[data-user-last-signin]').forEach((el) => { el.textContent = fmtDt(u.lastSignInAt); });
+    document.querySelectorAll('[data-user-status]').forEach((el) => {
+      const active = !u.accountStatus || u.accountStatus === 'ACTIVE';
+      el.className = `badge ${active ? 'badge--green' : 'badge--red'}`;
+      el.textContent = active ? 'Active' : u.accountStatus;
+    });
     const editIdInput = document.getElementById('editId');
     if (editIdInput) editIdInput.value = u.id || '';
   }
