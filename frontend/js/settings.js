@@ -1,10 +1,13 @@
 /* ============================================================
-   TraceVault — Account settings
+   TraceVault — Account Settings (100% DB-backed via /api/account)
    ============================================================ */
-(() => {
-  const user = TraceVaultAPI.getUser();
+(async () => {
+  let user;
+  try { user = await window.TV_AUTH_READY; } catch { return; }
+
   const info = document.getElementById('infoForm');
-  info.elements.name.value = user.name; info.elements.email.value = user.email;
+  info.elements.name.value = user.name || '';
+  info.elements.email.value = user.email || '';
   info.addEventListener('submit', async (e) => {
     e.preventDefault(); UI.clearErrors(info);
     const name = info.elements.name.value.trim(); const email = info.elements.email.value.trim();
@@ -14,9 +17,9 @@
     if (!ok) return;
     const btn = info.querySelector('[type=submit]'); UI.setLoading(btn, true);
     try {
-      await TraceVaultAPI.updateProfile({ name, email });
-      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = name; });
-      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = email; });
+      const updated = await TraceVaultAPI.updateProfile({ name, email });
+      document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = updated.name; });
+      document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = updated.email; });
       UI.toast('Personal information updated.');
     } catch (err) {
       UI.setError('fInfoEmail', err.message || 'Could not update personal information.');
@@ -46,11 +49,36 @@
     }
   });
 
-  const prefs = TraceVaultAPI.store.get('tv_prefs', { email: true, verification: true });
-  document.querySelectorAll('[data-pref]').forEach((t) => {
-    t.checked = prefs[t.dataset.pref] !== false;
-    t.addEventListener('change', () => { prefs[t.dataset.pref] = t.checked; TraceVaultAPI.store.set('tv_prefs', prefs); UI.toast('Notification preference saved.'); });
-  });
+  // Load real notification preferences from PostgreSQL user_settings table
+  const emailToggle = document.querySelector('[data-pref="email"]');
+  const verifToggle = document.querySelector('[data-pref="verification"]');
+  let currentSettings = { pushEnabled: true, emailEnabled: true, verificationUpdates: true };
+  try {
+    currentSettings = await TraceVaultAPI.getSettings();
+    if (emailToggle) emailToggle.checked = !!currentSettings.emailEnabled;
+    if (verifToggle) verifToggle.checked = !!currentSettings.verificationUpdates;
+  } catch (err) {
+    UI.toast(err.message || 'Could not load notification preferences.', 'error');
+  }
+
+  async function savePrefs(changedInput) {
+    const prev = { ...currentSettings };
+    const next = {
+      pushEnabled: currentSettings.pushEnabled,
+      emailEnabled: emailToggle ? emailToggle.checked : currentSettings.emailEnabled,
+      verificationUpdates: verifToggle ? verifToggle.checked : currentSettings.verificationUpdates,
+    };
+    try {
+      currentSettings = await TraceVaultAPI.updateSettings(next);
+      UI.toast('Notification preference saved.');
+    } catch (err) {
+      currentSettings = prev;
+      if (changedInput) changedInput.checked = !changedInput.checked;
+      UI.toast(err.message || 'Could not save notification preference.', 'error');
+    }
+  }
+  emailToggle && emailToggle.addEventListener('change', () => savePrefs(emailToggle));
+  verifToggle && verifToggle.addEventListener('change', () => savePrefs(verifToggle));
 
   // Delete account: all three boxes ticked and DELETE typed.
   const del = document.getElementById('deleteForm');
@@ -63,7 +91,12 @@
   del.addEventListener('submit', async (e) => {
     e.preventDefault(); if (btn.disabled) return;
     UI.setLoading(btn, true);
-    await TraceVaultAPI.deleteAccount();
-    window.location.href = '../../index.html';
+    try {
+      await TraceVaultAPI.deleteAccount();
+      window.location.href = '../../index.html';
+    } catch (err) {
+      UI.setLoading(btn, false);
+      UI.toast(err.message || 'Could not delete account.', 'error');
+    }
   });
 })();
