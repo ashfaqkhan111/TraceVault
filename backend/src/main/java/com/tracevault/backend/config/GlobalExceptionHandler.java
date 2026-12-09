@@ -4,6 +4,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -56,6 +57,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, String>> tooLarge(MaxUploadSizeExceededException ex) {
         return error(HttpStatus.PAYLOAD_TOO_LARGE, "That file is too large (max 100 MB).");
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, String>> databaseError(DataAccessException ex) {
+        log.error("Database connection or query error", ex);
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Database connection unavailable. Please verify PostgreSQL/Supabase is reachable.");
     }
 
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
