@@ -3,6 +3,9 @@ package com.tracevault.backend.entity;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import com.tracevault.backend.enms.EmailSignatureResult;
 import com.tracevault.backend.enms.SpfResult;
 
@@ -50,6 +53,7 @@ public class EmailMessage {
     private String subject;
 
     /** Ordered Received headers, serialized as a JSON array. */
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "received_hops", columnDefinition = "JSON")
     private String receivedHops;
 
