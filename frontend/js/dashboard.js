@@ -80,7 +80,7 @@
     const recent = data.recentAnalyses || [];
     if (tbody) {
       if (!recent.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="muted">No evidence uploaded yet. <a href="new-verification.html" style="color:var(--green);font-weight:600">Start your first verification &rarr;</a></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="muted">No evidence uploaded yet. <a href="new-verification.html" style="color:var(--tv-green);font-weight:600">Start your first verification &rarr;</a></td></tr>';
       } else {
         tbody.innerHTML = recent.map((a) => {
           const action = a.status === 'COMPLETED'
