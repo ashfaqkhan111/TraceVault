@@ -53,6 +53,7 @@
   }
 
   try {
+    await window.TV_AUTH_READY;
     const data = await TraceVaultAPI.getDashboard();
 
     // 1. Stat cards
@@ -148,6 +149,13 @@
       }
     }
   } catch (err) {
-    UI.toast(err.message || 'Could not load dashboard overview.', 'error');
+    const tbody = document.querySelector('[data-recent-body]');
+    if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="muted">${esc(err.message || 'Unable to load dashboard from server.')}</td></tr>`;
+    const tl = document.querySelector('[data-dash-timeline]');
+    if (tl) tl.innerHTML = `<li><span class="tile tile--32 tile--yellow">${ICONS.alert}</span><div><strong>Connection error</strong><span>${esc(err.message || 'Backend or database is unreachable.')}</span></div></li>`;
+    const aiEl = document.querySelector('[data-ai-overview]');
+    if (aiEl) aiEl.textContent = err.message || 'Unable to connect to the TraceVault backend.';
+    const intEl = document.querySelector('[data-dash-integrity]');
+    if (intEl) intEl.innerHTML = '<li><div><strong>Unavailable</strong><small>Backend connection required</small></div></li>';
   }
 })();
