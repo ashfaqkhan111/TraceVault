@@ -1,42 +1,16 @@
 /* ============================================================
-   TraceVault — Shared behaviour for signed-in pages
+   TraceVault — Strict Authenticated App Shell
+   Verifies the active session against GET /api/auth/me on every
+   signed-in page. Never trusts localStorage or static defaults.
    ============================================================ */
 (() => {
-  // When the real backend is live, send signed-out visitors to the login page.
-  if (!TraceVaultAPI.MOCK_MODE && !TraceVaultAPI.isLoggedIn()) {
-    window.location.href = 'login.html';
-    return;
-  }
-  // Double-check with the backend that the session is still valid
-  // (if it expired, the API layer sends the user to login.html).
-  if (!TraceVaultAPI.MOCK_MODE) TraceVaultAPI.refreshUser().catch(() => {});
-
-  // Show the signed-in user everywhere it appears.
-  const user = TraceVaultAPI.getUser();
-  const initials = (user.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-  document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = user.name; });
-  document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = user.email; });
-  document.querySelectorAll('[data-user-initials]').forEach((el) => {
-    el.textContent = initials;
-    if (user.photo) { const img = document.createElement('img'); img.src = user.photo; img.alt = ''; el.textContent = ''; el.appendChild(img); }
-  });
-
-  // Unread dot on the bell (sync with backend).
-  const setUnreadDot = (count) => {
-    TraceVaultAPI.store.set('tv_unread', count);
-    document.querySelectorAll('[data-unread-dot]').forEach((d) => { d.hidden = !count; });
-  };
-  setUnreadDot(TraceVaultAPI.store.get('tv_unread', 0));
-  if (!TraceVaultAPI.MOCK_MODE) {
-    TraceVaultAPI.getUnreadNotificationCount()
-      .then((res) => setUnreadDot(res && typeof res.unreadCount === 'number' ? res.unreadCount : 0))
-      .catch(() => {});
-  }
-
   // Mobile sidebar.
   const sidebar = document.getElementById('sidebar');
   const scrim = document.querySelector('.sidebar__scrim');
-  const setOpen = (open) => { sidebar.classList.toggle('is-open', open); scrim.classList.toggle('is-open', open); };
+  const setOpen = (open) => {
+    if (sidebar) sidebar.classList.toggle('is-open', open);
+    if (scrim) scrim.classList.toggle('is-open', open);
+  };
   document.querySelectorAll('[data-sidebar-open]').forEach((b) => b.addEventListener('click', () => setOpen(true)));
   scrim && scrim.addEventListener('click', () => setOpen(false));
 
@@ -46,5 +20,56 @@
     window.location.href = 'login.html';
   }));
 
-  window.TV_USER_INITIALS = initials;
+  function showConnectionError(message) {
+    const inner = document.querySelector('.main__inner');
+    if (!inner || document.getElementById('tvBackendError')) return;
+    const banner = document.createElement('div');
+    banner.id = 'tvBackendError';
+    banner.setAttribute('role', 'alert');
+    banner.style.cssText = 'margin:16px 0;padding:14px 18px;border-radius:10px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:14px;font-weight:500';
+    banner.textContent = message;
+    const topbar = inner.querySelector('.topbar');
+    if (topbar && topbar.nextSibling) inner.insertBefore(banner, topbar.nextSibling);
+    else inner.prepend(banner);
+  }
+
+  function paintUser(user) {
+    const initials = (user.name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+    document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = user.name; });
+    document.querySelectorAll('[data-user-email]').forEach((el) => { el.textContent = user.email; });
+    document.querySelectorAll('[data-user-initials]').forEach((el) => {
+      el.textContent = initials;
+      if (user.photo) {
+        const img = document.createElement('img');
+        img.src = user.photo;
+        img.alt = '';
+        el.textContent = '';
+        el.appendChild(img);
+      }
+    });
+    window.TV_USER_INITIALS = initials;
+  }
+
+  // Strictly verify authenticated user from PostgreSQL/Supabase via Spring Boot.
+  window.TV_AUTH_READY = (async () => {
+    try {
+      const user = await TraceVaultAPI.refreshUser();
+      paintUser(user);
+
+      // Sync real unread notification dot from database.
+      TraceVaultAPI.getUnreadNotificationCount()
+        .then((res) => {
+          const count = res && typeof res.unreadCount === 'number' ? res.unreadCount : 0;
+          document.querySelectorAll('[data-unread-dot]').forEach((d) => { d.hidden = !count; });
+        })
+        .catch(() => {});
+
+      return user;
+    } catch (err) {
+      // 401 already redirects to login.html inside TraceVaultAPI; for server/DB outages show a clear error.
+      showConnectionError(err.message || 'Backend server or database is unavailable.');
+      if (window.UI) UI.toast(err.message || 'Backend server unavailable.', 'error');
+      throw err;
+    }
+  })();
 })();
