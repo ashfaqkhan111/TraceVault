@@ -22,7 +22,8 @@ public class UserService {
     }
 
     public User getUserByEmail(String email){
-        return userRepository.findByEmail(email).orElseThrow(()-> new RuntimeException("User not found"));
+        if (email == null) throw new RuntimeException("User not found");
+        return userRepository.findByEmailIgnoreCase(email.trim()).orElseThrow(()-> new RuntimeException("User not found"));
     }
 
     public boolean emailExist(String email){
@@ -41,8 +42,8 @@ public class UserService {
             user.getFullName(),
             user.getEmail(),
             user.getAccountStatus(),
-            user.getCreatedAt()
-
+            user.getCreatedAt(),
+            user.getLastSignInAt()
         );
 
     }
