@@ -1,0 +1,24 @@
+Return-Path: <billing@paypa1-secure.xyz>
+Received: from mail.paypa1-secure.xyz (unknown [185.220.101.45])
+	by mx.example.com with ESMTP id 4f2a9c; Mon, 7 Dec 2026 09:14:22 +0700
+Authentication-Results: mx.example.com;
+	spf=fail smtp.mailfrom=paypa1-secure.xyz;
+	dkim=fail header.d=paypa1-secure.xyz;
+	dmarc=fail header.from=paypal.com
+From: "PayPal Billing" <billing@paypal.com>
+Reply-To: support-desk@paypa1-secure.xyz
+To: investigator@example.com
+Subject: Urgent: Your account has been limited - verify now
+Date: Mon, 7 Dec 2026 09:14:20 +0700
+Message-ID: <20261207091420.demo@paypa1-secure.xyz>
+MIME-Version: 1.0
+Content-Type: text/html; charset="UTF-8"
+
+<html><body>
+<p>Dear customer,</p>
+<p>We noticed unusual activity and your account has been limited. Please verify your identity within 24 hours.</p>
+<p><a href="http://paypa1-secure.xyz/login/verify-account">https://www.paypal.com/signin</a></p>
+<p>Or use this short link: <a href="https://bit.ly/3xVerify">Verify here</a></p>
+<p>PayPal Security Team</p>
+<p><i>SYNTHETIC TEST EMAIL FOR TRACEVAULT DEMO - NOT A REAL MESSAGE</i></p>
+</body></html>
