@@ -1,339 +1,316 @@
 # TraceVault
-
+ 
 **Digital evidence. Clearer insights.**
-
-TraceVault is an AI-assisted digital forensics web application designed to help users inspect digital evidence, identify potentially suspicious indicators, and organize analysis findings into understandable reports.
-
-Built by a team of four Informatics students for **Arbiter Hacks V1**, TraceVault aims to make common digital-evidence inspection tasks more accessible while keeping findings transparent and tied to observable evidence.
-
-> **Project status:** Hackathon project in development. Features described as planned or in progress should not be considered available until implemented and tested.
-
+ 
+TraceVault is an AI-assisted digital forensics web application. Upload a suspicious email or file and TraceVault fingerprints it, runs email, file and malware checks, explains the findings in plain language, and produces a downloadable forensic report with a chain of custody.
+ 
+Built by a team of four Informatics students for **Arbiter Hacks V1**.
+ 
+🔗 **Live demo:** [tracevault-bice.vercel.app](https://tracevault-bice.vercel.app/)
+ 
+> TraceVault is an **investigation aid**, not a replacement for a qualified forensic examiner. Automated indicators and AI-generated explanations require human review and are not definitive proof that a file is safe, malicious, authentic or fraudulent.
+ 
 ## Table of Contents
-
-- [Overview](#overview)
-- [Goals](#goals)
-- [Planned Features](#planned-features)
+ 
+- [Features](#features)
+- [How It Works](#how-it-works)
+- [Supported Evidence](#supported-evidence)
+- [Forensic Checks](#forensic-checks)
+- [Try It: Test Files](#try-it-test-files)
 - [Technology Stack](#technology-stack)
 - [Architecture](#architecture)
 - [Repository Structure](#repository-structure)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
-- [Development Workflow](#development-workflow)
-- [API Plan](#api-plan)
+- [API Reference](#api-reference)
+- [Testing](#testing)
 - [Security and Responsible Use](#security-and-responsible-use)
-- [Team Collaboration](#team-collaboration)
+- [Known Limitations](#known-limitations)
 - [Roadmap](#roadmap)
-- [Contributing](#contributing)
+- [Team](#team)
 - [License](#license)
-
-## Overview
-
-Digital evidence can contain useful metadata and indicators, but interpreting it can be time-consuming. TraceVault is intended to provide a clear workflow for uploading supported evidence files, running forensic checks, reviewing findings, and exporting a report.
-
-TraceVault is an **investigation aid**, not a replacement for a qualified forensic examiner. Automated indicators and AI-generated explanations require human review and should not be treated as definitive proof that a file is safe, malicious, authentic, or fraudulent.
-
-## Goals
-
-- Provide a straightforward interface for submitting evidence for analysis.
-- Calculate cryptographic hashes to help identify files and support integrity workflows.
-- Extract relevant file metadata and inspect supported email artifacts.
-- Present suspicious indicators with explanations grounded in the actual analysis results.
-- Save analysis history and make reports available for later review.
-- Encourage careful, repeatable, and responsible evidence handling.
-
-## Planned Features
-
-Implementation status should be updated by the team as work is completed and tested.
-
-- [ ] User registration, login, and account settings
-- [ ] Evidence upload with file-type and size validation
-- [ ] SHA-256 file hashing
-- [ ] Metadata extraction for supported file types
-- [ ] Email artifact inspection for supported formats
-- [ ] Detection and display of suspicious indicators
-- [ ] AI-assisted explanations grounded in recorded findings
-- [ ] Persistent analysis history
-- [ ] Downloadable PDF reports
-- [ ] Responsive dashboard and analysis-results interface
-- [ ] Automated tests and deployment configuration
-
-### Intended workflow
-
-1. **Upload:** The user submits a supported evidence file.
-2. **Analyze:** The backend calculates a hash and runs the applicable metadata and forensic checks.
-3. **Review:** The user inspects findings, indicators, and their explanations.
-4. **Report:** The user reviews or exports a report and can revisit saved analysis history.
-
-Supported formats and file-size limits must be confirmed against the implemented backend before relying on them.
-
+ 
+## Features
+ 
+- [x] User registration, login, password reset, profile and account settings
+- [x] Evidence upload with file-type and size validation
+- [x] SHA-256 file hashing and magic-byte signature verification
+- [x] Metadata extraction (PDF, images, archives including Office/OpenDocument containers, executables)
+- [x] Email forensics: SPF / DKIM / DMARC, header mismatches, link and attachment inspection
+- [x] Malware triage: EICAR signature, macros, zip-slip, zip bombs, double extensions, disguised executables, entropy
+- [x] Risk scoring (0–100) per module and overall, with severity-ranked findings
+- [x] AI summaries with **Google Gemini**, grounded only in recorded findings (rule-based fallback when no API key is set)
+- [x] Chain of custody and investigation timeline for every piece of evidence
+- [x] Downloadable PDF forensic reports
+- [x] Dashboard, analysis history, notifications and re-analysis
+- [x] Responsive interface
+- [x] Deployed on Vercel + Supabase PostgreSQL; automated tests for the Spring Boot forensic pipeline
+ 
+## How It Works
+ 
+1. **Upload:** The investigator submits an evidence file from the *New Verification* page.
+2. **Analyze:** The backend hashes the file, verifies its signature and runs the relevant modules: file forensics, metadata integrity, malware triage and, for `.eml` files, email forensics.
+3. **Score:** Each module produces a 0–100 risk score. These combine into an overall score and label: `LOW`, `MEDIUM`, `MEDIUM_HIGH` or `HIGH`.
+4. **Explain:** Gemini turns the recorded findings into a short plain-language summary with key risks and a recommended next step.
+5. **Report:** The investigator reviews findings, metadata, timeline, chain of custody and limitations, then downloads a PDF report. Every analysis is saved to history.
+ 
+## Supported Evidence
+ 
+| Format | Extension |
+|---|---|
+| PDF documents | `.pdf` |
+| Images | `.jpg`, `.png` |
+| Emails | `.eml` |
+| Office / OpenDocument | `.docx`, `.odt` |
+| Archives | `.zip` |
+| Android packages | `.apk` |
+| Windows executables | `.exe` |
+| Memory dumps | `.dmp` |
+ 
+**Size limit:** 4 MB on the Vercel deployment (serverless payload limit) and 100 MB on the Spring Boot backend. Other file types are rejected with a clear error message.
+ 
+## Forensic Checks
+ 
+**File forensics & metadata integrity**
+- SHA-256 hash; magic-byte signature compared with the declared extension
+- PDF producer/creator tools and creation vs. modification dates
+- Image dimensions and editing software (e.g. Photoshop, GIMP, Canva, AI image generators)
+- Archive contents listing
+ 
+**Email forensics** (`.eml`)
+- SPF, DKIM and DMARC results
+- `From` vs. `Reply-To` / `Return-Path` domain mismatches
+- Link inspection: display-text vs. real-destination mismatch, raw IP hosts, Punycode homographs, high-abuse TLDs, URL shorteners, credential-lure paths over HTTP
+- Dangerous attachments and urgency / credential-lure language
+ 
+**Malware triage**
+- EICAR antivirus test signature
+- Executables or scripts packed inside archives
+- Embedded VBA macros (`vbaProject.bin`)
+- Zip-slip path traversal (`../`) and zip-bomb compression ratios
+- Deceptive double extensions (e.g. `invoice.pdf.exe`)
+- Executables disguised as other file types
+- High Shannon entropy (possible packing or obfuscation)
+ 
+## Try It: Test Files
+ 
+The `testFiles/` folder contains safe samples for demonstrating the platform:
+ 
+| File | What it demonstrates |
+|---|---|
+| `eicar_com.zip` | Malware triage: EICAR test signature and an executable inside an archive (**HIGH** risk) |
+| `eicar_com2.zip` | The same EICAR file nested inside a second ZIP |
+| `t.txt` | Input validation: unsupported file types are rejected |
+ 
+> EICAR is the industry-standard, **harmless** antivirus test file. Some antivirus software may still quarantine it when you download the repository.
+ 
+For an email demo, upload any synthetic `.eml` with failed SPF/DKIM/DMARC and a mismatched link. Never upload real personal emails or private evidence.
+ 
 ## Technology Stack
-
+ 
 | Component | Technology |
 |---|---|
 | Frontend | HTML, CSS, vanilla JavaScript |
-| Backend | Java with Spring Boot |
-| Build tool | Maven |
-| Database | PostgreSQL (planned) |
-| Persistence | Spring Data JPA (planned) |
-| Database migrations | Flyway (planned) |
-| Forensic utilities | SHA-256 and appropriate file-parsing libraries |
+| Production API | Node.js 20 serverless functions on Vercel (`api/`) |
+| Alternative backend | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, Maven |
+| Database | PostgreSQL (Supabase in production) |
+| AI | Google Gemini (`gemini-2.5-flash` by default) |
+| Upload parsing | Busboy (Node), Spring multipart (Java) |
+| Hosting | Vercel (frontend + API); optional Render blueprint for the Spring Boot backend |
 | Version control | Git and GitHub |
-
-The exact versions and dependencies should be recorded once the project setup is finalized.
-
+ 
 ## Architecture
-
-TraceVault is planned as a frontend/backend application:
-
-- **Frontend:** Provides authentication screens, the dashboard, upload flow, analysis results, history, and settings.
-- **REST API:** Receives validated requests and returns structured responses.
-- **Services:** Coordinate hashing, metadata extraction, email inspection, indicator generation, and report creation.
-- **Persistence layer:** Stores users, analysis records, findings, and report metadata.
-- **Database:** PostgreSQL is the planned persistent store.
-
-The frontend must not be treated as a security boundary. The backend is responsible for validating uploads, enforcing access controls, and checking that a user is authorized to access a particular analysis.
-
+ 
+```text
+Browser (HTML/CSS/JS)
+        │  fetch /api/...  (session cookie + CSRF token)
+        ▼
+API layer ── Vercel serverless (api/index.js)  ── or ──  Spring Boot (backend/)
+        │
+        ├── Forensic engine: hashing, signature, metadata, email, malware triage, risk scoring
+        ├── AI summary: Google Gemini (rule-based fallback)
+        ├── PDF report generator
+        ▼
+PostgreSQL (Supabase): users, cases, evidence, analyses, findings, module scores,
+                       email messages & links, timeline, chain of custody, reports, notifications
+```
+ 
+- The two backends run the same forensic pipeline and expose the same REST API, so the frontend works with either.
+- `frontend/js/api.js` is the only file that talks to the backend. It uses same-origin `/api` on Vercel and `http://localhost:8080/api` locally.
+- Security, validation and ownership checks are enforced on the server. The frontend is not a security boundary.
+ 
 ## Repository Structure
-
-The intended structure is:
-
+ 
 ```text
 TraceVault/
+├── index.html                  # Landing page
 ├── frontend/
-│   ├── index.html
-│   ├── pages/
-│   ├── css/
-│   ├── js/
-│   └── assets/
-├── backend/
-│   ├── pom.xml
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/tracevault/backend/
-│       │   └── resources/
-│       └── test/
-├── docs/
-│   ├── architecture.md
-│   ├── api-specification.md
-│   └── database-design.md
-├── .env.example
-├── .gitignore
-└── README.md
+│   ├── pages/                  # Public, auth and app pages
+│   ├── css/                    # Design tokens (variables.css) and page styles
+│   ├── js/                     # Page scripts; api.js = backend client, config.js = API URL
+│   └── assets/                 # Logos and icons
+├── api/                        # Vercel serverless API (Node.js)
+│   ├── index.js                # REST router: auth, analyses, dashboard, reports, notifications
+│   └── _lib/
+│       ├── forensics.js        # Forensic engine, Gemini summary, PDF report
+│       ├── auth.js             # Sessions, password hashing, CSRF
+│       └── db.js               # PostgreSQL connection
+├── backend/                    # Spring Boot backend (Java)
+│   ├── src/main/java/com/tracevault/backend/
+│   │   ├── controller/  service/  service/forensic/
+│   │   ├── entity/  repository/  dto/  enms/  config/
+│   ├── src/test/               # Forensic pipeline tests
+│   ├── Dockerfile
+│   └── pom.xml
+├── testFiles/                  # Safe demo samples (EICAR, unsupported type)
+├── vercel.json                 # Vercel routing, headers and function config
+├── render.yaml                 # Optional Render deployment for Spring Boot + PostgreSQL
+├── package.json
+└── .env.example
 ```
-
-This is the target layout; adjust it to match the actual files in the repository. Do not create duplicate folders just to match this diagram.
-
+ 
 ## Getting Started
-
+ 
 ### Prerequisites
-
-Install the following tools:
-
+ 
 - Git
-- Java Development Kit (JDK) compatible with the Spring Boot version selected for the project
-- Maven, if you are not using the Maven wrapper included in the generated project
-- A modern web browser
-- PostgreSQL when database integration is ready
-
-Check your Java installation:
-
-```bash
-java -version
-```
-
-Check Git:
-
-```bash
-git --version
-```
-
+- Node.js 20+ (Vercel API) **or** JDK 21 (Spring Boot backend)
+- A PostgreSQL database (local, or a free Supabase project)
+- Optional: a Google Gemini API key
+ 
 ### 1. Clone the repository
-
-SSH (recommended after configuring an SSH key with your GitHub account):
-
-```bash
-git clone git@github.com:ashfaqkhan111/TraceVault.git
-cd TraceVault
-```
-
-Alternatively, use HTTPS:
-
+ 
 ```bash
 git clone https://github.com/ashfaqkhan111/TraceVault.git
 cd TraceVault
+cp .env.example .env    # then fill in your values
 ```
-
-### 2. Run the backend
-
-Once the Spring Boot project is in `backend/`, run:
-
+ 
+### 2. Create the database tables
+ 
+The tables are generated from the JPA entities. Point the Spring Boot backend at your database and start it once (`spring.jpa.hibernate.ddl-auto=update` creates them), as in Option B below. Both backends then use the same schema.
+ 
+### 3a. Option A: Run with the Vercel API (same setup as the live demo)
+ 
+```bash
+npm install
+npm i -g vercel
+vercel dev
+# open http://localhost:3000
+```
+ 
+Set `DATABASE_URL`, `AUTH_SECRET` and optionally `GEMINI_API_KEY` in `.env`, or in the Vercel project settings when you deploy.
+ 
+### 3b. Option B: Run with the Spring Boot backend
+ 
 ```bash
 cd backend
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
+# API on http://localhost:8080/api
 ```
-
-If the generated project includes the Maven wrapper on Linux:
-
-```bash
-./mvnw spring-boot:run
-```
-
-Otherwise, if Maven is installed:
-
-```bash
-mvn spring-boot:run
-```
-
-The default Spring Boot port is usually `8080`, unless configured differently. Check the application logs for the actual startup status and port.
-
-> If Spring Security is included but has not yet been configured, it may protect endpoints by default. Configure security intentionally rather than disabling it in a production deployment.
-
-### 3. Run the frontend
-
-The frontend is plain HTML, CSS and JavaScript built from the Figma prototype. Serve the project root with any static server and open the landing page:
-
+ 
+Then serve the frontend from the project root in a second terminal:
+ 
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000/index.html
+# open http://localhost:8000/index.html
 ```
-
-Pages (in `frontend/pages/`):
-
-| Area | Pages |
-|---|---|
-| Public | `index.html` (landing, project root), `features.html`, `about.html`, `contact.html` |
-| Auth | `login.html`, `signup.html`, `forget-password.html`, `reset-password.html` |
-| App | `dashboard.html`, `new-verification.html`, `report.html`, `history.html`, `notifications.html`, `profile.html`, `settings.html` |
-
-Styles live in `frontend/css/` (`variables.css` holds every design color as a token, then `base`, `public`, `auth` and `app`). Scripts live in `frontend/js/`; `api.js` is the only file that talks to the backend.
-
-**Mock mode.** `frontend/js/api.js` starts with `MOCK_MODE = true`, so every page works without the backend using sample data saved in `localStorage`. Set it to `false` and set `BASE_URL` in the same file once the Spring Boot endpoints are ready. In mock mode, "Download PDF" on the report page uses the browser's print dialog (Save as PDF).
-
-### 4. Database setup
-
-PostgreSQL integration is planned. Once the team has added the database configuration and migrations:
-
-1. Create a local database for TraceVault.
-2. Configure the connection using local environment variables or an untracked configuration file.
-3. Apply the project's Flyway migrations, if configured.
-4. Start the backend and verify the connection in the logs.
-
-Exact database names, credentials, and environment variable names must follow the application's actual configuration. Never commit real credentials to Git.
-
+ 
+When the frontend runs on `localhost`, it automatically calls `http://localhost:8080/api`. To use a different backend URL, set `window.TRACEVAULT_API_URL` in `frontend/js/config.js`.
+ 
+### Deploying
+ 
+- **Vercel:** import the repository, add the environment variables and deploy. `vercel.json` already configures routing and security headers.
+- **Render (optional):** `render.yaml` deploys the Spring Boot backend and a PostgreSQL database with Docker.
+ 
 ## Configuration
-
-Use environment variables or local, untracked configuration for secrets and machine-specific settings.
-
-An example `.env.example` may document placeholder values such as:
-
-```dotenv
-# Example placeholders only — adapt names to the backend configuration.
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=tracevault
-DB_USERNAME=change_me
-DB_PASSWORD=change_me
-```
-
-This file is documentation, not a guarantee that Spring Boot automatically loads these variables. The team must map the variable names to the application's configuration.
-
-- Commit `.env.example` with placeholder values only.
-- Keep `.env` and any file containing real credentials out of version control.
-- Never commit API keys, private SSH keys, real evidence files, or sensitive reports.
-
-## Development Workflow
-
-Use feature branches and pull requests so `main` remains stable.
-
-1. Update your local `main` branch.
-2. Create a branch for one focused task.
-3. Implement and test the change.
-4. Commit with a clear message.
-5. Push the branch and open a pull request.
-6. Request a teammate's review before merging.
-
-Example:
-
-```bash
-git switch main
-git pull origin main
-git switch -c feature/sha256-analysis
-
-# Make changes and run relevant tests.
-
-git add .
-git commit -m "Add SHA-256 analysis service"
-git push -u origin feature/sha256-analysis
-```
-
-Suggested branch names:
-
-- `feature/frontend`
-- `feature/backend`
-- `feature/database`
-- `feature/authentication`
-- `fix/<short-description>`
-- `docs/<short-description>`
-
-Agree on API request/response formats before frontend and backend work proceeds independently.
-
-## API Plan
-
-These endpoints are a proposed contract and are not guaranteed to be implemented yet.
-
+ 
+All settings come from environment variables. See `.env.example`.
+ 
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Vercel API | PostgreSQL connection string (e.g. Supabase) |
+| `AUTH_SECRET` | Vercel API | Long random secret for session signing |
+| `GEMINI_API_KEY` | Both | Enables live Gemini summaries (optional) |
+| `GEMINI_MODEL` | Both | Gemini model, default `gemini-2.5-flash` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE` | Spring Boot | PostgreSQL connection |
+| `SERVER_PORT` | Spring Boot | API port, default `8080` |
+| `TRACEVAULT_FRONTEND_URL` | Spring Boot | Frontend URL used in links (e.g. password reset) |
+| `TRACEVAULT_CORS_ALLOWED_ORIGINS` | Spring Boot | Allowed frontend origins |
+| `COOKIE_SAME_SITE`, `COOKIE_SECURE` | Spring Boot | Session cookie policy (`None` / `true` for cross-site HTTPS) |
+ 
+Never commit `.env`, API keys, real credentials or real evidence files.
+ 
+## API Reference
+ 
+Main endpoints (all under `/api`). Endpoints that return private data require an authenticated session and check that the user owns the data.
+ 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `POST` | `/api/analyses` | Submit a file for analysis |
-| `GET` | `/api/analyses` | List the authenticated user's analyses |
-| `GET` | `/api/analyses/{id}` | Retrieve a saved analysis and findings |
-| `GET` | `/api/analyses/{id}/report` | Download or retrieve a report |
-| `POST` | `/api/analyses/{id}/retry` | Retry an eligible failed analysis (optional) |
-
-All endpoints that return private analysis data must enforce authentication and ownership/authorization checks. Define upload limits, error formats, and asynchronous processing behavior in `docs/api-specification.md` before the frontend depends on them.
-
+| `GET` | `/auth/csrf` | Get a CSRF token |
+| `POST` | `/auth/register` · `/auth/login` · `/auth/logout` | Account access |
+| `GET` | `/auth/me` | Current user |
+| `POST` | `/auth/forgot-password` · `/auth/reset-password` | Password recovery |
+| `PUT` / `DELETE` | `/account` · `/account/password` · `/account/settings` | Manage the account |
+| `GET` | `/dashboard` | Dashboard statistics, timeline and AI overview |
+| `POST` | `/analyses` | Upload evidence (multipart) and run the analysis |
+| `GET` | `/analyses` | The user's analysis history |
+| `GET` | `/analyses/{id}` · `/analyses/{id}/detail` | Analysis summary / full report data |
+| `GET` | `/analyses/{id}/report/pdf` | Download the PDF report |
+| `POST` | `/analyses/{id}/reanalyze` | Re-run an analysis |
+| `GET` / `PUT` | `/notifications/me` · `/notifications/{id}/read` · `/notifications/me/read-all` | Notifications |
+| `POST` | `/contact-messages` | Contact form |
+ 
+## Testing
+ 
+The Spring Boot backend includes automated tests for the forensic pipeline (`ForensicPipelineTests`):
+ 
+- PDF metadata tampering and embedded JavaScript detection
+- Email spoofing, authentication failures and phishing links
+- EICAR and archive hazard detection
+- Gemini fallback summary and PDF report generation
+ 
+```bash
+cd backend
+./mvnw test
+```
+ 
+For manual testing, use the samples in `testFiles/` (see [Try It: Test Files](#try-it-test-files)).
+ 
 ## Security and Responsible Use
-
+ 
 TraceVault is intended for lawful analysis of files that users own or are authorized to examine.
-
-- **Treat uploads as untrusted input.** Validate file size, allowed formats, and content; do not rely only on the filename or browser-side checks.
-- **Do not execute uploaded files.** Parse evidence in a controlled environment and keep original evidence read-only.
-- **Protect evidence and reports.** Store them outside publicly served static directories and enforce access controls.
-- **Handle sensitive data carefully.** Avoid logging file contents, credentials, personal data, or unnecessary metadata.
-- **Use safe temporary storage.** Apply access restrictions and a clear retention/deletion policy.
-- **Keep AI explanations grounded.** Clearly distinguish observed facts, heuristic indicators, and generated interpretations.
-- **Avoid absolute verdicts.** A hash identifies bytes; by itself it does not prove integrity unless compared with a trusted reference hash. An indicator is not conclusive proof of malicious activity.
-- **Test responsibly.** Prefer synthetic or authorized test artifacts and do not upload private evidence to third-party AI services without explicit authorization and a suitable privacy review.
-
-## Team Collaboration
-
-TraceVault is being developed by a four-person Informatics student team for Arbiter Hacks V1.
-
-Use GitHub Issues or a project board to track tasks. Keep pull requests focused, document decisions, and review changes before merging. Assign owners for frontend, forensic analysis, persistence/authentication, and integration/testing, while sharing responsibility for security and code review.
-
+ 
+- **Uploads are untrusted input.** Format, size and content are validated on the server, not only by filename.
+- **Uploaded files are never executed.** Analysis is static: bytes, headers and structure only.
+- **Accounts are protected.** Passwords are hashed (scrypt on Vercel, BCrypt on Spring Boot). Sessions use HttpOnly cookies, state-changing requests require a CSRF token, and every analysis is scoped to its owner.
+- **Security headers:** `X-Content-Type-Options`, `X-Frame-Options: DENY` and a strict referrer policy.
+- **AI explanations stay grounded.** Gemini only receives recorded findings and is instructed to separate observed evidence from heuristic indicators and to avoid absolute verdicts.
+- **A hash identifies bytes.** On its own it does not prove integrity unless compared with a trusted reference hash.
+- **Test responsibly.** Use synthetic or authorized samples. Don't send private evidence to third-party AI services without authorization.
+ 
+## Known Limitations
+ 
+- Analysis is static and heuristic. TraceVault does not run files in a sandbox or query antivirus or threat-intelligence databases.
+- Malware triage detects known indicators and the EICAR test signature, not every real-world malware family.
+- On Vercel, uploads are limited to 4 MB and the original file is analyzed in memory. Its hash and findings are stored, but the file itself is not kept.
+- Without `GEMINI_API_KEY`, summaries come from a rule-based fallback.
+- Timestamps are shown in Japan Standard Time (UTC+9) by default.
+ 
 ## Roadmap
-
-- [ ] Finalize repository structure and development setup
-- [ ] Agree on REST API contracts and database schema
-- [ ] Start the Spring Boot application locally
-- [ ] Build the initial frontend shell and upload experience
-- [ ] Implement file validation and SHA-256 hashing
-- [ ] Add metadata and supported email artifact inspection
-- [ ] Persist analyses and findings
-- [ ] Build the results and history views
-- [ ] Generate downloadable PDF reports
-- [ ] Add authentication, authorization, and automated tests
-- [ ] Prepare a demo using synthetic or authorized test evidence
-
-## Contributing
-
-Contributions from project teammates are welcome.
-
-- Create a feature branch for each task.
-- Follow existing code style and naming conventions.
-- Add or update tests where practical.
-- Update documentation when behavior or API contracts change.
-- Never include secrets, personal data, or real evidence in commits.
-- Open a pull request and request review before merging.
-
+ 
+- [ ] Sandbox (dynamic) analysis and hash reputation lookups (e.g. VirusTotal)
+- [ ] More formats: `.msg` emails, `.xlsx` / `.pptx`, video and audio
+- [ ] Persistent evidence storage (e.g. Supabase Storage) for re-download
+- [ ] Shared cases and team collaboration
+- [ ] Flyway migrations and a committed SQL schema
+- [ ] Configurable time zone per user
+ 
+## Team
+ 
+Developed by a four-person Informatics student team for **Arbiter Hacks V1**.
+ 
 ## License
-
-No license has been specified yet. Unless and until a license is added to this repository, do not assume that the project is licensed for reuse, redistribution, or modification by the public. Add a `LICENSE` file once the team has agreed on the appropriate license.
+ 
+No license has been specified yet. Until a `LICENSE` file is added, do not assume the project may be reused, redistributed or modified.
+ 
