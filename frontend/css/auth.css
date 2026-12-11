@@ -20,6 +20,7 @@
 .auth__divider { display: flex; align-items: center; gap: 20px; font-size: 14px; font-weight: 500; color: var(--tv-muted); }
 .auth__divider::before, .auth__divider::after { content: ''; flex: 1; height: 1px; margin: 0 10px; background: #000; }
 .auth__google { gap: 10px; height: 56px; border: 1px solid var(--tv-slate-200); border-radius: var(--r-12); background: #fff; font-size: 16px; font-weight: 500; color: #111827; }
+.auth__google[aria-disabled="true"] { opacity: .6; cursor: not-allowed; background: var(--tv-slate-50, #F8FAFC); }
 .auth__google svg { width: 20px; height: 20px; }
 .auth__switch { padding-left: 10px; font-size: 14px; color: var(--tv-muted); }
 .auth__switch a { margin-left: 4px; font-weight: 600; color: var(--tv-green); }

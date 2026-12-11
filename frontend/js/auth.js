@@ -111,7 +111,14 @@
     }
   });
 
-  document.querySelectorAll('[data-google]').forEach((b) => b.addEventListener('click', () => {
-    toast('Google OAuth is not configured. Please sign in with your registered email and password.', 'error');
-  }));
+  document.querySelectorAll('[data-google]').forEach((b) => {
+    b.setAttribute('aria-disabled', 'true');
+    b.title = 'Google OAuth is not configured yet';
+    b.addEventListener('click', () => {
+      const msg = signup
+        ? 'Google sign-up is not configured yet. Please create an account with your email and password.'
+        : 'Google sign-in is not configured yet. Please sign in with your email and password.';
+      toast(msg, 'error');
+    });
+  });
 })();

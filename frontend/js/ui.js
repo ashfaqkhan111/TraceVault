@@ -9,15 +9,31 @@ const UI = (() => {
   const EYE = '<svg class="ic" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
   let EYE_OFF = null;
 
+  const MAX_TOASTS = 3;
+  const toastTimers = new WeakMap();
+
   function toast(message, type = 'ok') {
     let wrap = document.querySelector('.toasts');
     if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toasts'; wrap.setAttribute('role', 'status'); document.body.appendChild(wrap); }
+    const key = `${type}:${message}`;
+    const existing = Array.from(wrap.children).find((node) => node.dataset.toastKey === key);
+    if (existing) {
+      clearTimeout(toastTimers.get(existing));
+      toastTimers.set(existing, setTimeout(() => existing.remove(), 3200));
+      return;
+    }
+    while (wrap.children.length >= MAX_TOASTS) {
+      const oldest = wrap.firstElementChild;
+      clearTimeout(toastTimers.get(oldest));
+      oldest.remove();
+    }
     const el = document.createElement('div');
     el.className = `toast${type === 'error' ? ' toast--error' : ''}`;
+    el.dataset.toastKey = key;
     el.innerHTML = (type === 'error' ? ICON.error : ICON.ok) + '<span></span>';
     el.querySelector('span').textContent = message;
     wrap.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
+    toastTimers.set(el, setTimeout(() => el.remove(), 3200));
   }
 
   let lastFocus = null;
