@@ -139,10 +139,12 @@ function verifyCsrf(req) {
 
 async function requireAuth(req) {
   const cookies = parseCookies(req);
-  const session = verifySession(cookies[SESSION_COOKIE]);
+  const rawCookie = cookies[SESSION_COOKIE];
+  const session = verifySession(rawCookie);
   if (!session) {
     const err = new Error('Authentication required. Please sign in.');
     err.statusCode = 401;
+    if (rawCookie !== undefined) err.clearSession = true;
     throw err;
   }
   await ensureUserPhotoColumn();
@@ -155,6 +157,7 @@ async function requireAuth(req) {
   if (!rows.length) {
     const err = new Error('User account not found or inactive. Please sign in again.');
     err.statusCode = 401;
+    err.clearSession = true;
     throw err;
   }
   return { user: rows[0], sessionId: session.sid };

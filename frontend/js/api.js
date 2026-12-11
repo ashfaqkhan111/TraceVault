@@ -52,9 +52,12 @@ const TraceVaultAPI = (() => {
       store.remove('tv_user');
       store.remove('tv_unread');
       if (!AUTH_PAGES.test(location.pathname)) {
-        location.href = 'login.html';
+        location.replace('login.html');
       }
-      throw new Error('Authentication required. Please sign in.');
+      const err = new Error('Authentication required. Please sign in.');
+      err.status = 401;
+      err.isAuthError = true;
+      throw err;
     }
 
     const ct = res.headers.get('content-type') || '';
@@ -361,8 +364,11 @@ const TraceVaultAPI = (() => {
       try { res = await fetch(url, { credentials: 'include' }); }
       catch { throw new Error(OFFLINE_MSG); }
       if (res.status === 401) {
-        location.href = 'login.html';
-        throw new Error('Authentication required. Please sign in.');
+        location.replace('login.html');
+        const err = new Error('Authentication required. Please sign in.');
+        err.status = 401;
+        err.isAuthError = true;
+        throw err;
       }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));

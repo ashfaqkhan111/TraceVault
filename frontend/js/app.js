@@ -17,7 +17,7 @@
   // Log out buttons.
   document.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', async () => {
     await TraceVaultAPI.logout();
-    window.location.href = 'login.html';
+    window.location.replace('login.html');
   }));
 
   function showConnectionError(message) {
@@ -55,6 +55,7 @@
     try {
       const user = await TraceVaultAPI.refreshUser();
       paintUser(user);
+      document.body.classList.add('is-authenticated');
 
       // Sync real unread notification dot from database.
       TraceVaultAPI.getUnreadNotificationCount()
@@ -66,10 +67,31 @@
 
       return user;
     } catch (err) {
-      // 401 already redirects to login.html inside TraceVaultAPI; for server/DB outages show a clear error.
+      // 401 already redirects to login.html inside TraceVaultAPI; keep the protected UI hidden.
+      if (err && (err.isAuthError || err.status === 401)) {
+        throw err;
+      }
+      // For genuine server/DB outages, reveal the page with a clear connection error.
+      document.body.classList.add('is-auth-error');
       showConnectionError(err.message || 'Backend server or database is unavailable.');
       if (window.UI) UI.toast(err.message || 'Backend server unavailable.', 'error');
       throw err;
     }
   })();
+
+  // Re-verify session if restored from browser back/forward cache after logout.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted) return;
+    document.body.classList.remove('is-authenticated', 'is-auth-error');
+    TraceVaultAPI.refreshUser()
+      .then((user) => {
+        paintUser(user);
+        document.body.classList.add('is-authenticated');
+      })
+      .catch((err) => {
+        if (err && (err.isAuthError || err.status === 401)) return;
+        document.body.classList.add('is-auth-error');
+        showConnectionError(err.message || 'Backend server or database is unavailable.');
+      });
+  });
 })();

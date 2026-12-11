@@ -1055,6 +1055,9 @@ async function handler(req, res) {
     throw httpError(404, `Endpoint not found: ${method} /api${path}`);
   } catch (err) {
     const status = err.statusCode || 500;
+    if (err.clearSession) {
+      auth.clearSessionCookie(req, res);
+    }
     if (status >= 500) {
       console.error('[TraceVault API Error]', err);
     }

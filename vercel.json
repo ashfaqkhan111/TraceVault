@@ -16,12 +16,33 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
       ]
+    },
+    {
+      "source": "/frontend/pages/(dashboard|new-verification|report|history|notifications|profile|settings|results).html",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" }
+      ]
     }
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.js?__path=/$1" }
   ],
   "redirects": [
+    { "source": "/frontend/pages/dashboard.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/new-verification.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/report.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/history.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/notifications.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/profile.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/settings.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/frontend/pages/results.html", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/dashboard", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/upload", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/report", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/history", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/notifications", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/profile", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
+    { "source": "/settings", "missing": [{ "type": "cookie", "key": "TV_SESSION" }], "destination": "/frontend/pages/login.html", "permanent": false },
     { "source": "/dashboard", "destination": "/frontend/pages/dashboard.html", "permanent": false },
     { "source": "/login", "destination": "/frontend/pages/login.html", "permanent": false },
     { "source": "/signup", "destination": "/frontend/pages/signup.html", "permanent": false },

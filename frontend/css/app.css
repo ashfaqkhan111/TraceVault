@@ -2,6 +2,11 @@
    TraceVault — Signed-in app (dashboard and investigation pages)
    ============================================================ */
 .app { min-height: 100vh; background: var(--tv-bg); }
+/* Keep protected app UI hidden until session verification completes (prevents flash before login redirect) */
+body.app:not(.is-authenticated):not(.is-auth-error) > * {
+  visibility: hidden;
+  pointer-events: none;
+}
 
 /* ── Sidebar (identical on every app page) ─────────────── */
 .sidebar {
